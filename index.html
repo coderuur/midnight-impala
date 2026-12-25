@@ -44,10 +44,10 @@
       </div>
     </div>
 
-    <!-- Minimal Dark HUD -->
+    <!-- 1967 Classic Analog HUD (svg-gauge + Delco Radio) -->
     <div id="hud" class="hidden">
       <div class="hud-top">
-        <div class="hud-stat">
+        <div class="hud-stat hud-top-side">
           <span class="label">MESAFE</span>
           <span id="distance-val" class="value">0.00 KM</span>
         </div>
@@ -57,25 +57,52 @@
           <span id="event-text">KARANLIKTA BİR ŞEY VAR...</span>
         </div>
 
-        <div class="hud-stat right">
-          <span class="label">KAMERA [C] • GRAFİK [Q]</span>
-          <span id="camera-val" class="value">KOKPİT • 60 FPS</span>
+        <div class="hud-stat right hud-top-side">
+          <span class="label">GRAFİK [Q] • TAM EKRAN [M]</span>
+          <span id="fps-val" class="value">60 FPS</span>
         </div>
       </div>
 
       <div class="hud-bottom">
-        <div class="left-cluster">
-          <div class="speed-cluster">
-            <div class="speed-top-row">
-              <div class="speed-num" id="speed-val">0</div>
-              <div class="gear-badge" id="gear-val">G1</div>
+        <!-- Sol Alt: Durum Çubuğu + Klasik Delco Radyo + Sol El Aksiyonları -->
+        <div class="hud-left-stack">
+          <div class="status-strip">
+            <div class="status-chip" id="status-engine">
+              <span class="chip-key">KONTAK [E] <span class="chip-led"></span></span>
+              <span class="chip-val" id="status-engine-val">AÇIK</span>
             </div>
-            <div class="speed-unit">KM/H <span id="drift-badge" class="drift-badge">DRIFT</span></div>
-            <div class="turbo-wrap">
-              <div class="turbo-label"><span>TURBO [SHIFT]</span><span id="turbo-pct">100%</span></div>
-              <div class="turbo-bar"><div class="turbo-fill" id="turbo-fill"></div></div>
+            <div class="status-chip" id="status-headlight">
+              <span class="chip-key">FAR [H] <span class="chip-led"></span></span>
+              <span class="chip-val" id="status-headlight-val">KISA</span>
             </div>
-            <div class="headlight-status" id="headlight-val">FAR: KISA [H]</div>
+            <div class="status-chip" id="status-camera">
+              <span class="chip-key">KAMERA [C]</span>
+              <span class="chip-val" id="status-camera-val">KOKPİT</span>
+            </div>
+          </div>
+
+          <div class="radio-panel" id="radio-panel">
+            <div class="radio-header">
+              <span class="radio-brand">DELCO-AM/FM '67</span>
+              <span class="radio-signal" id="radio-signal">● SİNYAL GÜÇLÜ</span>
+            </div>
+            <div class="radio-dial">
+              <div class="dial-scale">
+                <span>66.6</span><span>88.9</span><span>101.3</span><span>108.0</span>
+              </div>
+              <div class="dial-needle" id="dial-needle"></div>
+            </div>
+            <div class="radio-station-row">
+              <div class="radio-station-name" id="radio-station-name">66.6 FM — MIDNIGHT BLUES</div>
+              <div class="eq-bars" id="eq-bars"><span></span><span></span><span></span><span></span></div>
+            </div>
+            <div class="radio-buttons">
+              <button class="radio-btn active" data-ch="0">66.6</button>
+              <button class="radio-btn" data-ch="1">88.9</button>
+              <button class="radio-btn" data-ch="2">101.3</button>
+              <button class="radio-btn" data-ch="3">108.0</button>
+              <button class="radio-btn off" data-ch="-1">OFF</button>
+            </div>
           </div>
 
           <div class="hand-actions">
@@ -84,28 +111,40 @@
           </div>
         </div>
 
-        <!-- Interactive Classic Car Radio Panel -->
-        <div class="radio-panel" id="radio-panel">
-          <div class="radio-header">
-            <span class="radio-brand">DELCO-AM/FM '67</span>
-            <span class="radio-signal" id="radio-signal">● SİNYAL GÜÇLÜ</span>
-          </div>
-          <div class="radio-dial">
-            <div class="dial-scale">
-              <span>66.6</span><span>88.9</span><span>101.3</span><span>108.0</span>
+        <!-- Sağ Alt: 1967 Klasik Amerikan SVG Kadranlar (Hız + Devir) + Vites + Hellfire Turbo -->
+        <div class="gauge-cluster-panel" id="gauge-cluster-panel">
+          <div class="gauges-row">
+            <div class="analog-bezel">
+              <div id="gauge-speed" class="gauge-container"></div>
+              <div id="needle-speed" class="analog-needle"></div>
+              <div class="analog-cap"></div>
+              <span class="gauge-caption">KM/H</span>
             </div>
-            <div class="dial-needle" id="dial-needle"></div>
+
+            <div class="gear-center-box">
+              <div class="gear-window" id="gear-window">
+                <span class="gear-title">VİTES</span>
+                <span class="gear-char" id="gear-val">1</span>
+              </div>
+              <span id="drift-badge" class="drift-badge">DRIFT</span>
+            </div>
+
+            <div class="analog-bezel">
+              <div id="gauge-rpm" class="gauge-container"></div>
+              <div id="needle-rpm" class="analog-needle"></div>
+              <div class="analog-cap"></div>
+              <span class="gauge-caption">x1000 RPM</span>
+            </div>
           </div>
-          <div class="radio-station-row">
-            <div class="radio-station-name" id="radio-station-name">66.6 FM — MIDNIGHT BLUES</div>
-            <div class="eq-bars" id="eq-bars"><span></span><span></span><span></span><span></span></div>
-          </div>
-          <div class="radio-buttons">
-            <button class="radio-btn active" data-ch="0">66.6</button>
-            <button class="radio-btn" data-ch="1">88.9</button>
-            <button class="radio-btn" data-ch="2">101.3</button>
-            <button class="radio-btn" data-ch="3">108.0</button>
-            <button class="radio-btn off" data-ch="-1">OFF</button>
+
+          <div class="turbo-wrap">
+            <div class="turbo-label">
+              <span>HELLFIRE TURBO [SHIFT]</span>
+              <span id="turbo-pct">100%</span>
+            </div>
+            <div class="turbo-bar">
+              <div class="turbo-fill" id="turbo-fill"></div>
+            </div>
           </div>
         </div>
       </div>

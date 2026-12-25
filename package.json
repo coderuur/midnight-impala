@@ -8,6 +8,7 @@
     "preview": "vite preview --port 4173"
   },
   "dependencies": {
+    "svg-gauge": "^1.0.7",
     "three": "^0.188.0"
   },
   "devDependencies": {

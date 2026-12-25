@@ -10,6 +10,7 @@ import { createEntitiesManager } from './entities.js';
 import { createAudioEngine, RADIO_STATIONS } from './audio.js';
 import { createCarPhysics } from './carPhysics.js';
 import { CinematicPostShader } from './shaders.js';
+import { createHud } from './hud.js';
 
 // =========================================================================
 // RENDERER (GÖLGELENDİRME + GECE IBL YANSIMA + HDR POST-PROCESSING)
@@ -74,32 +75,13 @@ composer.addPass(cinematicPass);
 let highQuality = false;
 
 // =========================================================================
-// UI ELEMANLARI
+// UI ELEMANLARI & MODÜLER HUD
 // =========================================================================
 const startScreen = document.getElementById('start-screen');
 const startBtn = document.getElementById('start-btn');
-const hud = document.getElementById('hud');
-const speedCluster = document.querySelector('.speed-cluster');
-const speedVal = document.getElementById('speed-val');
-const gearVal = document.getElementById('gear-val');
-const driftBadge = document.getElementById('drift-badge');
-const distanceVal = document.getElementById('distance-val');
-const cameraVal = document.getElementById('camera-val');
-const headlightVal = document.getElementById('headlight-val');
-const turboFill = document.getElementById('turbo-fill');
-const turboPct = document.getElementById('turbo-pct');
-const eventBanner = document.getElementById('event-banner');
-const eventText = document.getElementById('event-text');
 const paranormalOverlay = document.getElementById('paranormal-overlay');
 const turboOverlay = document.getElementById('turbo-overlay');
 const drunkOverlay = document.getElementById('drunk-overlay');
-const dialNeedle = document.getElementById('dial-needle');
-const radioStationName = document.getElementById('radio-station-name');
-const radioSignal = document.getElementById('radio-signal');
-const eqBars = document.getElementById('eq-bars');
-const radioBtns = document.querySelectorAll('.radio-btn');
-const btnSmoke = document.getElementById('btn-smoke');
-const btnDrink = document.getElementById('btn-drink');
 
 startBtn.disabled = true;
 startBtn.textContent = 'IMPALA YÜKLENİYOR... 0%';
@@ -148,23 +130,33 @@ let handAction = 'idle';
 let handActionTime = 0;
 let smokeExhaled = false;
 let drinkGulped = false;
-let idleSmokeTimer = 0;
 let drunkLevel = 0;
+let paranormalActive = false;
+let ignitionBannerTimer = null;
 
 const keys = {};
+
+const hud = createHud({
+  onSelectRadio: (ch) => {
+    if (gameStarted) selectRadioChannel(ch);
+  },
+  onSmoke: triggerSmoke,
+  onDrink: triggerDrink,
+});
 
 // =========================================================================
 // PARANORMAL GERİ BİLDİRİMLER
 // =========================================================================
 const entities = createEntitiesManager(scene, audio, world, {
   onEventStart(message, tone) {
-    eventText.textContent = message;
-    eventBanner.classList.remove('hidden');
+    paranormalActive = true;
+    hud.showBanner(message);
     if (tone === 'cold') paranormalOverlay.classList.add('cold');
     else paranormalOverlay.classList.remove('cold');
   },
   onEventEnd() {
-    eventBanner.classList.add('hidden');
+    paranormalActive = false;
+    hud.hideBanner();
   },
   onParanormalFlash(tone) {
     if (tone === 'cold') paranormalOverlay.classList.add('cold');
@@ -190,7 +182,6 @@ function triggerSmoke() {
   smokeExhaled = false;
   impala.cigGroup.visible = true;
   impala.bottleGroup.visible = false;
-  btnSmoke.classList.add('active');
   audio.playSmokePuff();
 }
 
@@ -202,11 +193,7 @@ function triggerDrink() {
   impala.cigGroup.visible = false;
   impala.bottleGroup.visible = true;
   impala.setSeatBottleVisible(false);
-  btnDrink.classList.add('active');
 }
-
-btnSmoke.addEventListener('click', () => { triggerSmoke(); btnSmoke.blur(); });
-btnDrink.addEventListener('click', () => { triggerDrink(); btnDrink.blur(); });
 
 // =========================================================================
 // RADYO, FAR & KAMERA KONTROLLERİ
@@ -214,31 +201,7 @@ btnDrink.addEventListener('click', () => { triggerDrink(); btnDrink.blur(); });
 function selectRadioChannel(ch) {
   audio.init();
   audio.setRadioChannel(ch);
-
-  radioBtns.forEach((btn) => {
-    btn.classList.toggle('active', Number(btn.dataset.ch) === ch);
-  });
-
-  if (ch === -1) {
-    radioStationName.textContent = 'RADYO KAPALI — SADECE V8 VE GECE';
-    radioSignal.textContent = '○ KAPALI';
-    radioSignal.classList.remove('static');
-    eqBars.classList.add('off');
-  } else {
-    const st = RADIO_STATIONS[ch];
-    radioStationName.textContent = st.name;
-    dialNeedle.style.left = st.needlePos;
-    eqBars.classList.remove('off');
-  }
 }
-
-radioBtns.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    if (!gameStarted) return;
-    selectRadioChannel(Number(btn.dataset.ch));
-    btn.blur();
-  });
-});
 
 function cycleRadio() {
   const cur = audio.getCurrentChannel();
@@ -248,20 +211,16 @@ function cycleRadio() {
 
 function cycleHeadlights() {
   headlightMode = (headlightMode + 1) % 3;
-  const labels = ['FAR: KAPALI [H]', 'FAR: KISA [H]', 'FAR: UZUN [H]'];
-  headlightVal.textContent = labels[headlightMode];
 }
 
 function cycleCamera() {
   cameraMode = (cameraMode + 1) % CAMERA_NAMES.length;
   cameraJustSwitched = true;
-  updateCameraHud();
 }
 
 function toggleQuality() {
   highQuality = !highQuality;
   renderer.setPixelRatio(highQuality ? Math.min(window.devicePixelRatio, 1.25) : 1.0);
-  updateCameraHud();
 }
 
 function enterFullscreen() {
@@ -282,15 +241,29 @@ function toggleFullscreen() {
 let lastFps = 60;
 let fpsFrames = 0;
 let fpsAccum = 0;
-let lastSpeedText = '';
-let lastGearText = '';
-let lastDistText = '';
-let lastTurboPct = -1;
 
-function updateCameraHud() {
-  const qTag = highQuality ? ' • BLOOM' : '';
-  cameraVal.textContent = `${CAMERA_NAMES[cameraMode]}${qTag} • ${lastFps} FPS`;
-}
+// Tek bir yeniden kullanılabilir HUD durum nesnesi (sıfır GC baskısı, read-only besleme)
+const hudState = {
+  speedKmh: 0,
+  rpm: 0,
+  gear: 1,
+  braking: false,
+  isDrifting: false,
+  turboFuel: 100,
+  turboActive: false,
+  distanceMeters: 0,
+  fps: 60,
+  highQuality: false,
+  cameraName: 'KOKPİT',
+  isCockpit: true,
+  headlightMode: 1,
+  engineRunning: true,
+  radioChannel: 0,
+  radioInterfered: false,
+  paranormalActive: false,
+  drunkLevel: 0,
+  handAction: 'idle',
+};
 
 // =========================================================================
 // KLAVYE & BAŞLATMA OLAYLARI
@@ -307,13 +280,13 @@ window.addEventListener('keydown', (e) => {
   if (code === 'KeyE') {
     engineRunning = !engineRunning;
     audio.triggerIgnition(engineRunning);
-    eventText.textContent = engineRunning ? 'V8 ATEŞLENDİ' : 'KONTAK KAPATILDI [E]';
-    eventBanner.classList.remove('hidden');
-    setTimeout(() => {
-      if (eventText.textContent === 'V8 ATEŞLENDİ' || eventText.textContent === 'KONTAK KAPATILDI [E]') {
-        eventBanner.classList.add('hidden');
-      }
-    }, 1600);
+    if (!paranormalActive) {
+      hud.showBanner(engineRunning ? 'V8 ATEŞLENDİ' : 'KONTAK KAPATILDI [E]');
+      if (ignitionBannerTimer) clearTimeout(ignitionBannerTimer);
+      ignitionBannerTimer = setTimeout(() => {
+        if (!paranormalActive) hud.hideBanner();
+      }, 1600);
+    }
   }
   if (code === 'KeyF') triggerSmoke();
   if (code === 'KeyG') triggerDrink();
@@ -347,7 +320,7 @@ function startGame() {
   // Marş (START_UP.wav) ve rölanti (IDLE) duyulsun diye hafif başla; W ile V8 kükreyerek kalkar!
   physics.state.speedMps = 4;
   startScreen.classList.add('fade-out');
-  hud.classList.remove('hidden');
+  hud.show();
 }
 
 startBtn.addEventListener('click', startGame);
@@ -383,7 +356,6 @@ function updateHandActions(dt, steerAngle) {
     if (tNorm >= 1) {
       handAction = 'idle';
       tNorm = 0;
-      btnSmoke.classList.remove('active');
     }
   } else if (handAction === 'drink') {
     handActionTime += dt;
@@ -406,7 +378,6 @@ function updateHandActions(dt, steerAngle) {
       impala.bottleGroup.visible = false;
       impala.setSeatBottleVisible(true);
       impala.cigGroup.visible = true;
-      btnDrink.classList.remove('active');
     }
   }
 
@@ -597,34 +568,15 @@ function animate() {
   }
   cameraJustSwitched = false;
 
-  // --- 7. HUD GÜNCELLEMESİ (Sadece değer değiştiğinde DOM yaz -> sıfır thrashing) ---
+  // --- 7. MODÜLER HUD GÜNCELLEMESİ (Read-Only + Önbellekli DOM/SVG -> sıfır FPS kaybı) ---
   fpsFrames++;
   fpsAccum += dt;
   if (fpsAccum >= 0.5) {
     lastFps = Math.round(fpsFrames / fpsAccum);
     fpsFrames = 0;
     fpsAccum = 0;
-    updateCameraHud();
   }
 
-  const spTxt = String(Math.round(phys.speedKmh));
-  if (spTxt !== lastSpeedText) { lastSpeedText = spTxt; speedVal.textContent = spTxt; }
-
-  const gTxt = `G${phys.gear}`;
-  if (gTxt !== lastGearText) { lastGearText = gTxt; gearVal.textContent = gTxt; }
-
-  driftBadge.classList.toggle('active', phys.isDrifting);
-
-  const dTxt = `${(distanceMeters / 1000).toFixed(2)} KM`;
-  if (dTxt !== lastDistText) { lastDistText = dTxt; distanceVal.textContent = dTxt; }
-
-  const tPct = Math.round(phys.turboFuel);
-  if (tPct !== lastTurboPct) {
-    lastTurboPct = tPct;
-    turboFill.style.width = `${tPct}%`;
-    turboPct.textContent = `${tPct}%`;
-  }
-  speedCluster.classList.toggle('boosting', phys.turboActive);
   turboOverlay.style.opacity = phys.turboActive ? '0.85' : '0';
 
   // Hafif alkollülük görsel efekti (0 FPS maliyetli GPU CSS blur + sıcak amber kenar vinyeti + nefes alma)
@@ -634,23 +586,31 @@ function animate() {
     const blurPx = (drunkLevel * 1.75 * pulse).toFixed(2);
     const sat = (1 + drunkLevel * 0.35).toFixed(2);
     canvas.style.filter = `blur(${blurPx}px) saturate(${sat})`;
-    const labelText = drunkLevel > 0.65 ? ' SARHOŞ' : ' ÇAKIRKEYİF';
-    if (btnDrink.lastChild) btnDrink.lastChild.textContent = labelText;
   } else if (canvas.style.filter) {
     drunkOverlay.style.opacity = '0';
     canvas.style.filter = '';
-    if (btnDrink.lastChild) btnDrink.lastChild.textContent = ' VİSKİ';
   }
 
-  if (audio.getCurrentChannel() !== -1) {
-    if (audio.isInterfered()) {
-      radioSignal.textContent = '▲ PARAZİT';
-      radioSignal.classList.add('static');
-    } else {
-      radioSignal.textContent = '● SİNYAL GÜÇLÜ';
-      radioSignal.classList.remove('static');
-    }
-  }
+  hudState.speedKmh = phys.speedKmh;
+  hudState.rpm = phys.rpm;
+  hudState.gear = phys.gear;
+  hudState.braking = brakeInput > 0;
+  hudState.isDrifting = phys.isDrifting;
+  hudState.turboFuel = phys.turboFuel;
+  hudState.turboActive = phys.turboActive;
+  hudState.distanceMeters = distanceMeters;
+  hudState.fps = lastFps;
+  hudState.highQuality = highQuality;
+  hudState.cameraName = CAMERA_NAMES[cameraMode];
+  hudState.isCockpit = cameraMode === 0;
+  hudState.headlightMode = headlightMode;
+  hudState.engineRunning = engineRunning;
+  hudState.radioChannel = audio.getCurrentChannel();
+  hudState.radioInterfered = audio.isInterfered();
+  hudState.paranormalActive = paranormalActive;
+  hudState.drunkLevel = drunkLevel;
+  hudState.handAction = handAction;
+  hud.update(hudState);
 
   if (highQuality) composer.render();
   else renderer.render(scene, camera);

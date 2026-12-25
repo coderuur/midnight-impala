@@ -1,0 +1,737 @@
+/* ==========================================================================
+   MIDNIGHT IMPALA '67 — Modular 1967 Classic Analog HUD (svg-gauge)
+   Pure CSS atmospheric effects: Paranormal Glitch, Cockpit Opacity, Alcohol Sway
+   ========================================================================== */
+
+#hud {
+  --hud-drunk-blur: 0px;
+  --hud-drunk-sway: 0deg;
+  --gauge-glow: rgba(110, 224, 145, 0.32);
+  --gauge-stroke: #6ee091;
+  --needle-color: #ff6228;
+
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 22px 18px;
+  transition: opacity 0.4s ease;
+  will-change: opacity, transform, filter;
+}
+
+#hud.hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* 1. Şahıs Kokpit (FPS) modunda sürüş atmosferini bozmamak için düşük opaklık */
+#hud.hud-cockpit .hud-bottom,
+#hud.hud-cockpit .hud-top-side {
+  opacity: 0.35;
+  transition: opacity 0.32s ease;
+}
+
+#hud.hud-cockpit .hud-bottom:hover {
+  opacity: 0.88;
+}
+
+#hud:not(.hud-cockpit) .hud-bottom,
+#hud:not(.hud-cockpit) .hud-top-side {
+  opacity: 1;
+  transition: opacity 0.32s ease;
+}
+
+/* Alkol (Viski - G) etkisi: HUD elemanlarında hafif bulanıklık ve yumuşak salınım */
+#hud.drunk-active .hud-bottom {
+  filter: blur(var(--hud-drunk-blur));
+  animation: hudDrunkSway 4.2s ease-in-out infinite;
+}
+
+@keyframes hudDrunkSway {
+  0%, 100% {
+    transform: rotate(calc(var(--hud-drunk-sway) * -1)) translate3d(-2px, 0, 0);
+  }
+  50% {
+    transform: rotate(var(--hud-drunk-sway)) translate3d(2px, -2px, 0);
+  }
+}
+
+/* Top Bar */
+.hud-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.hud-stat {
+  background: rgba(8, 8, 12, 0.66);
+  border: 1px solid rgba(205, 175, 130, 0.22);
+  padding: 7px 13px;
+  border-radius: 3px;
+  backdrop-filter: blur(4px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.hud-stat.right {
+  text-align: right;
+}
+
+.hud-stat .label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: #8f877b;
+}
+
+.hud-stat .value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #e8dcc8;
+}
+
+/* Paranormal Event Banner */
+.event-banner {
+  background: rgba(24, 6, 10, 0.84);
+  border: 1px solid rgba(215, 70, 55, 0.48);
+  padding: 9px 18px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Cinzel', serif;
+  font-size: 12.5px;
+  letter-spacing: 0.14em;
+  color: #f4d3c8;
+  box-shadow: 0 0 24px rgba(180, 35, 25, 0.35);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.event-banner.hidden {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.event-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff4b38;
+  box-shadow: 0 0 10px #ff4b38;
+  animation: hudPulse 0.85s infinite alternate;
+}
+
+@keyframes hudPulse {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+/* Bottom Row: Left = Delco Radio & Status, Right = 1967 Analog Gauges */
+.hud-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+/* ==========================================================================
+   SOL ALT — KLASİK DELCO RADYO & DURUM PANELİ
+   ========================================================================== */
+.hud-left-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 302px;
+}
+
+/* Minimal Durum Göstergeleri (Kontak E, Far H, Kamera C) */
+.status-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.status-chip {
+  background: linear-gradient(180deg, rgba(16, 16, 21, 0.88) 0%, rgba(8, 8, 12, 0.94) 100%);
+  border: 1px solid rgba(190, 198, 210, 0.2);
+  border-radius: 3px;
+  padding: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.status-chip .chip-key {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  color: #8c867c;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.status-chip .chip-led {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #6ee091;
+  box-shadow: 0 0 7px rgba(110, 224, 145, 0.8);
+}
+
+.status-chip.off .chip-led {
+  background: #c94438;
+  box-shadow: 0 0 6px rgba(201, 68, 56, 0.7);
+}
+
+.status-chip.high .chip-led {
+  background: #ffd175;
+  box-shadow: 0 0 8px rgba(255, 209, 117, 0.9);
+}
+
+.status-chip .chip-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: #e6dac6;
+  letter-spacing: 0.06em;
+}
+
+/* Klasik Delco AM/FM '67 Radyo */
+.radio-panel {
+  pointer-events: auto;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(18, 17, 22, 0.92) 0%, rgba(9, 9, 13, 0.96) 100%);
+  border: 1px solid rgba(205, 210, 218, 0.34);
+  border-radius: 4px;
+  padding: 10px 12px;
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(25, 25, 32, 0.9);
+}
+
+.radio-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+
+.radio-brand {
+  color: #c8cdd6;
+  text-shadow: 0 1px 2px #000;
+}
+
+.radio-signal {
+  color: #6bc47d;
+}
+
+.radio-signal.static {
+  color: #ff5b45;
+  animation: hudPulse 0.22s infinite alternate;
+}
+
+.radio-dial {
+  position: relative;
+  height: 25px;
+  background: linear-gradient(180deg, #09130d 0%, #102317 100%);
+  border: 1px solid rgba(110, 195, 135, 0.35);
+  border-radius: 2px;
+  margin-bottom: 6px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  box-shadow: inset 0 0 14px rgba(55, 185, 95, 0.22);
+}
+
+.dial-scale {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  color: #82e89d;
+  text-shadow: 0 0 6px rgba(100, 235, 135, 0.55);
+}
+
+.dial-needle {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  background: #ff6b35;
+  box-shadow: 0 0 8px #ff6b35;
+  left: 13%;
+  transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.radio-station-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.radio-station-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: #e9d2ad;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.eq-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.eq-bars span {
+  width: 3px;
+  height: 3px;
+  background: #6ee08d;
+  border-radius: 1px;
+  animation: eqBounce 0.55s ease-in-out infinite alternate;
+}
+
+.eq-bars span:nth-child(2) { animation-delay: 0.14s; }
+.eq-bars span:nth-child(3) { animation-delay: 0.28s; }
+.eq-bars span:nth-child(4) { animation-delay: 0.42s; }
+
+.eq-bars.off span {
+  animation: none;
+  height: 2px;
+  background: #555;
+}
+
+@keyframes eqBounce {
+  from { height: 2px; }
+  to { height: 12px; }
+}
+
+.radio-buttons {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.radio-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  padding: 5px 0;
+  background: #1a1a20;
+  color: #b7afa3;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.radio-btn:hover {
+  background: #292732;
+  color: #fff;
+}
+
+.radio-btn.active {
+  background: rgba(220, 130, 55, 0.24);
+  border-color: #e39d5b;
+  color: #ffe2bd;
+}
+
+.radio-btn.off.active {
+  background: rgba(150, 45, 45, 0.25);
+  border-color: #c85a5a;
+  color: #f4b6b6;
+}
+
+/* Sigara & Viski Aksiyon Butonları */
+.hand-actions {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.action-pill {
+  flex: 1;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #dfd3be;
+  background: rgba(12, 11, 16, 0.82);
+  border: 1px solid rgba(210, 155, 95, 0.3);
+  border-radius: 3px;
+  padding: 6px 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+
+.action-pill:hover, .action-pill.active {
+  background: rgba(215, 100, 35, 0.28);
+  border-color: #f0a458;
+  color: #fff2de;
+}
+
+.action-pill kbd {
+  background: rgba(255, 175, 95, 0.18);
+  border: 1px solid rgba(255, 175, 95, 0.4);
+  padding: 1px 4px;
+  border-radius: 2px;
+  font-size: 9px;
+  color: #ffd7a6;
+}
+
+/* ==========================================================================
+   SAĞ ALT — 1967 KLASİK AMERİKAN ANALOG GÖSTERGELER (svg-gauge)
+   ========================================================================== */
+.gauge-cluster-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 11px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(16, 17, 22, 0.9) 0%, rgba(7, 8, 11, 0.96) 100%);
+  border: 1px solid rgba(208, 214, 224, 0.32);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 24px rgba(0, 0, 0, 0.8);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.gauges-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Krom Çerçeveli 1967 Yuvarlak Kadran Yuvası */
+.analog-bezel {
+  position: relative;
+  width: 122px;
+  height: 122px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 45%, #121d17 0%, #09100c 62%, #040605 100%);
+  border: 3px solid #9aa2b0;
+  box-shadow:
+    0 0 0 1px #1d2028,
+    0 0 0 2px rgba(220, 226, 236, 0.45),
+    inset 0 0 18px rgba(0, 0, 0, 0.92),
+    0 0 16px var(--gauge-glow);
+  overflow: hidden;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+/* İnce gümüş derecelendirme çizgileri (saf CSS radial tick ring) */
+.analog-bezel::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -135deg,
+    rgba(215, 225, 220, 0.48) 0deg 1.6deg,
+    transparent 1.6deg 18deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 58%, #000 59%, #000 71%, transparent 72%);
+  mask-image: radial-gradient(circle, transparent 58%, #000 59%, #000 71%, transparent 72%);
+  pointer-events: none;
+}
+
+/* svg-gauge Stilleri */
+.gauge-container {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gauge-container > .gauge .dial {
+  stroke: rgba(190, 205, 198, 0.18);
+  stroke-width: 5.5;
+  fill: none;
+}
+
+.gauge-container > .gauge .value {
+  stroke: var(--gauge-stroke);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  fill: none;
+  filter: drop-shadow(0 0 4px var(--gauge-glow));
+  transition: stroke 0.2s ease;
+}
+
+.gauge-container > .gauge .value-text {
+  fill: #e8f5ec;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 16px;
+  transform: translateY(20px);
+  text-shadow: 0 0 8px var(--gauge-glow);
+}
+
+/* Gerçek Dönen Analog İbre (GPU transform: rotate) */
+.analog-needle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.5px;
+  height: 44px;
+  margin-left: -1.25px;
+  margin-top: -38px;
+  transform-origin: 50% 38px;
+  transform: rotate(-135deg);
+  background: linear-gradient(180deg, var(--needle-color) 0%, #ffb074 85%, #ffffff 100%);
+  border-radius: 2px;
+  box-shadow: 0 0 8px var(--needle-color);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.analog-cap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #eef2f8, #6b7280 65%, #1f232b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+
+.gauge-caption {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  letter-spacing: 0.16em;
+  color: #93b89f;
+  pointer-events: none;
+}
+
+/* Orta Retro Vites Göstergesi (R, N, 1, 2, 3, 4) + DRIFT */
+.gear-center-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 48px;
+}
+
+.gear-window {
+  width: 44px;
+  height: 48px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #0b0c10 0%, #15171e 100%);
+  border: 2px solid rgba(196, 204, 216, 0.45);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.95), 0 0 10px rgba(240, 175, 90, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.gear-window .gear-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7px;
+  letter-spacing: 0.18em;
+  color: #8c867c;
+  margin-bottom: 1px;
+}
+
+.gear-window .gear-char {
+  font-family: 'Cinzel', serif;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+  color: #f4d6a0;
+  text-shadow: 0 0 10px rgba(245, 175, 80, 0.55);
+}
+
+.gear-window.off .gear-char {
+  color: #7a322c;
+  text-shadow: none;
+}
+
+.drift-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: rgba(255, 80, 30, 0.25);
+  border: 1px solid #ff6b35;
+  color: #ffbe99;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.drift-badge.active {
+  opacity: 1;
+}
+
+/* Hellfire Turbo (SHIFT) Barı */
+.turbo-wrap {
+  width: 100%;
+}
+
+.turbo-label {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: #d9a068;
+  margin-bottom: 4px;
+}
+
+.turbo-bar {
+  width: 100%;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 130, 45, 0.35);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.turbo-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #d94114 0%, #ff8c28 65%, #ffd25a 100%);
+  box-shadow: 0 0 10px rgba(255, 105, 30, 0.7);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+/* ==========================================================================
+   HELLFIRE TURBO AKTİF — ALEV TURUNCUSU/KIRMIZISI KADRAN AYDINLATMASI
+   ========================================================================== */
+.gauge-cluster-panel.turbo-active {
+  --gauge-glow: rgba(255, 82, 24, 0.65);
+  --gauge-stroke: #ff5a18;
+  --needle-color: #ff2e14;
+  border-color: rgba(255, 128, 52, 0.72);
+  box-shadow:
+    0 16px 44px rgba(0, 0, 0, 0.85),
+    0 0 28px rgba(255, 78, 22, 0.42),
+    inset 0 0 24px rgba(255, 65, 18, 0.22);
+}
+
+.gauge-cluster-panel.turbo-active .analog-bezel {
+  background: radial-gradient(circle at 50% 45%, #2b1008 0%, #150705 64%, #070303 100%);
+  border-color: #ff9c54;
+}
+
+.gauge-cluster-panel.turbo-active .gauge-container > .gauge .value-text {
+  fill: #ffd4a3;
+}
+
+.gauge-cluster-panel.turbo-active .gauge-caption {
+  color: #ff9b5e;
+}
+
+.gauge-cluster-panel.turbo-active .gear-window {
+  border-color: rgba(255, 120, 45, 0.8);
+  box-shadow: inset 0 0 12px rgba(255, 60, 15, 0.35), 0 0 14px rgba(255, 85, 25, 0.5);
+}
+
+.gauge-cluster-panel.turbo-active .gear-char {
+  color: #ff9e42;
+  text-shadow: 0 0 14px rgba(255, 72, 20, 0.9);
+}
+
+/* ==========================================================================
+   PARANORMAL OLAY TEPKİSİ — SAF CSS GLITCH, TİTREME & CHROMATIC ABERRATION
+   ========================================================================== */
+#hud.paranormal-active .radio-panel,
+#hud.paranormal-active .gauge-cluster-panel {
+  animation: hudParanormalJitter 0.24s steps(2, end) infinite;
+  border-color: rgba(255, 72, 58, 0.62);
+}
+
+#hud.paranormal-active .radio-dial {
+  border-color: rgba(255, 85, 65, 0.65);
+  box-shadow: inset 0 0 18px rgba(255, 45, 35, 0.35);
+}
+
+#hud.paranormal-active .radio-dial::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.14) 0px,
+    rgba(255, 255, 255, 0.14) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  animation: hudStaticScan 0.16s linear infinite;
+}
+
+#hud.paranormal-active .dial-scale,
+#hud.paranormal-active .radio-station-name,
+#hud.paranormal-active .gear-char {
+  text-shadow:
+    -2px 0 rgba(255, 35, 35, 0.9),
+    2px 0 rgba(230, 245, 255, 0.85);
+}
+
+#hud.paranormal-active .analog-bezel {
+  filter: drop-shadow(-2px 0 0 rgba(255, 40, 35, 0.55)) drop-shadow(2px 0 0 rgba(235, 248, 255, 0.45));
+}
+
+@keyframes hudParanormalJitter {
+  0%   { transform: translate3d(0, 0, 0); }
+  25%  { transform: translate3d(-1.5px, 0.5px, 0); }
+  50%  { transform: translate3d(1.5px, -0.5px, 0); }
+  75%  { transform: translate3d(-0.8px, -0.8px, 0); }
+  100% { transform: translate3d(0.8px, 0.8px, 0); }
+}
+
+@keyframes hudStaticScan {
+  0%   { transform: translateY(0); opacity: 0.7; }
+  50%  { transform: translateY(2px); opacity: 0.25; }
+  100% { transform: translateY(0); opacity: 0.8; }
+}
+
+@media (max-width: 780px) {
+  .hud-bottom {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .hud-left-stack {
+    width: 100%;
+  }
+  .analog-bezel {
+    width: 96px;
+    height: 96px;
+  }
+}
