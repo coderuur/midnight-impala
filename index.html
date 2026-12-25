@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIDNIGHT IMPALA '67 — Gotik Gece Yolu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Atmospheric Vignette & Paranormal Flash Overlay -->
+    <div id="vignette"></div>
+    <div id="paranormal-overlay"></div>
+    <div id="damage-overlay"></div>
+
+    <!-- Start / Title Screen -->
+    <div id="start-screen">
+      <div class="title-card">
+        <div class="subtitle-top">1967 CHEVROLET IMPALA // ROUTE 666</div>
+        <h1>MIDNIGHT IMPALA</h1>
+        <p class="tagline">
+          Kovboy şapkanı düzelt, V8'i ateşle, radyoyu aç.<br />
+          Bu dümdüz gece yolunda karanlığın içinden ne çıkacağı belli olmaz.
+        </p>
+
+        <div class="controls-preview">
+          <div class="ctrl-item"><kbd>W</kbd><kbd>S</kbd> <span>Gaz / Fren</span></div>
+          <div class="ctrl-item"><kbd>A</kbd><kbd>D</kbd> <span>Direksiyon</span></div>
+          <div class="ctrl-item"><kbd>R</kbd> <span>Radyo Kanalı</span></div>
+          <div class="ctrl-item"><kbd>C</kbd> <span>Kokpit / Dış Kamera</span></div>
+          <div class="ctrl-item"><kbd>H</kbd> <span>Uzun / Kısa Far</span></div>
+          <div class="ctrl-item"><kbd>SPACE</kbd> <span>Korna</span></div>
+        </div>
+
+        <button id="start-btn">KONTAĞI ÇEVİR</button>
+      </div>
+    </div>
+
+    <!-- Minimal Gothic HUD (Active during gameplay) -->
+    <div id="hud" class="hidden">
+      <!-- Top Bar: Distance, Paranormal Alert, Camera Badge -->
+      <div class="hud-top">
+        <div class="hud-stat">
+          <span class="label">MESAFE</span>
+          <span id="distance-val" class="value">0.0 KM</span>
+        </div>
+
+        <div id="event-banner" class="event-banner hidden">
+          <span class="event-dot"></span>
+          <span id="event-text">KARANLIKTA BİR ŞEY VAR...</span>
+        </div>
+
+        <div class="hud-stat right">
+          <span class="label">KAMERA [C]</span>
+          <span id="camera-val" class="value">KOKPİT</span>
+        </div>
+      </div>
+
+      <!-- Bottom Bar: Speedometer + Classic Car Radio Widget -->
+      <div class="hud-bottom">
+        <div class="speed-cluster">
+          <div class="speed-num" id="speed-val">0</div>
+          <div class="speed-unit">KM/H</div>
+          <div class="headlight-status" id="headlight-val">FAR: KISA [H]</div>
+        </div>
+
+        <!-- Interactive Classic Car Radio Panel -->
+        <div class="radio-panel" id="radio-panel">
+          <div class="radio-header">
+            <span class="radio-brand">DELCO-AM/FM '67</span>
+            <span class="radio-signal" id="radio-signal">● SİNYAL GÜÇLÜ</span>
+          </div>
+          <div class="radio-dial">
+            <div class="dial-scale">
+              <span>66.6</span><span>88.9</span><span>101.3</span><span>108.0</span>
+            </div>
+            <div class="dial-needle" id="dial-needle"></div>
+          </div>
+          <div class="radio-station-name" id="radio-station-name">66.6 FM — MIDNIGHT BLUES</div>
+          <div class="radio-buttons">
+            <button class="radio-btn active" data-ch="0">66.6</button>
+            <button class="radio-btn" data-ch="1">88.9</button>
+            <button class="radio-btn" data-ch="2">101.3</button>
+            <button class="radio-btn" data-ch="3">108.0</button>
+            <button class="radio-btn off" data-ch="-1">OFF</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
