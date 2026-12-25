@@ -384,25 +384,26 @@ export function createImpala(onLoaded, onProgress) {
           pivot.attach(donutNode);
           if (bracketNode && bracketNode.parent) pivot.attach(bracketNode);
 
-          // 9:30 ve 2:30 tam kapalı yumruk hedefleri (yumruk merkezi 3mm hassasiyetle simit tüpünün TAM ORTASINDA!)
+          // 9:30 ve 2:30 doğal rahat direksiyon tutuşu:
+          // Başparmak simidin ön yüzünde (+Z), 4 parmak yumuşak kavisle simidin arkasından (-Z) sarar (yumruk değil!)
           const gripAng = 0.16;
           const gx = Math.cos(gripAng) * STEER_RADIUS;
           const gy = Math.sin(gripAng) * STEER_RADIUS;
 
           leftRimMarker = new THREE.Object3D();
-          leftRimMarker.position.set(-(gx + 0.026), gy + 0.008, -0.012);
+          leftRimMarker.position.set(-(gx + 0.024), gy + 0.030, -0.062);
           pivot.add(leftRimMarker);
 
           leftWristMarker = new THREE.Object3D();
-          leftWristMarker.position.set(-(gx + 0.066), gy - 0.014, 0.064);
+          leftWristMarker.position.set(-(gx + 0.044), gy - 0.054, 0.038);
           pivot.add(leftWristMarker);
 
           rightRimMarker = new THREE.Object3D();
-          rightRimMarker.position.set(gx + 0.026, gy + 0.008, -0.012);
+          rightRimMarker.position.set(gx + 0.024, gy + 0.030, -0.062);
           pivot.add(rightRimMarker);
 
           rightWristMarker = new THREE.Object3D();
-          rightWristMarker.position.set(gx + 0.066, gy - 0.014, 0.064);
+          rightWristMarker.position.set(gx + 0.044, gy - 0.054, 0.038);
           pivot.add(rightWristMarker);
 
           glbSteeringPivot = pivot;
@@ -1718,12 +1719,13 @@ export function createImpala(onLoaded, onProgress) {
       const isThumb = name.includes('Thumb');
       const isCigFinger = name.includes('Index') || name.includes('Middle');
 
-      let curl = isJ1 ? 1.32 : isJ2 ? 1.50 : 1.25;
+      // Doğal, yumuşak sürüş parmak kıvrımı (~85° rahat kavrama, sıkı boks yumruğu değil!)
+      let curl = isJ1 ? 0.48 : isJ2 ? 0.65 : 0.42;
       if (mode === 'wheelCig') {
-        if (isThumb) curl = isJ1 ? 0.72 : isJ2 ? 0.85 : 0.65;
-        else if (isCigFinger) curl = isJ1 ? 0.95 : isJ2 ? 1.22 : 1.05;
+        if (isThumb) curl = isJ1 ? 0.14 : isJ2 ? 0.18 : 0.10;
+        else if (isCigFinger) curl = isJ1 ? 0.34 : isJ2 ? 0.46 : 0.32;
       } else if (mode === 'wheelBare') {
-        if (isThumb) curl = isJ1 ? 0.72 : isJ2 ? 0.85 : 0.65;
+        if (isThumb) curl = isJ1 ? 0.14 : isJ2 ? 0.18 : 0.10;
       } else if (mode === 'smoke') {
         if (isThumb) curl = isJ1 ? 0.25 : 0.30;
         else if (isCigFinger) curl = isJ1 ? 0.08 : 0.10;
@@ -1770,10 +1772,10 @@ export function createImpala(onLoaded, onProgress) {
 
     bodyGroup.updateMatrixWorld(true);
 
-    _lPoleW.set(-0.94, 0.50, -0.02).applyMatrix4(bodyGroup.matrixWorld);
-    _rPoleW.set(0.22, 0.50, -0.02).applyMatrix4(bodyGroup.matrixWorld);
-    _lBackW.set(-0.86, 0.44, 0.24).transformDirection(bodyGroup.matrixWorld);
-    _rBackW.set(0.86, 0.44, 0.24).transformDirection(bodyGroup.matrixWorld);
+    _lPoleW.set(-0.94, 0.48, 0.0).applyMatrix4(bodyGroup.matrixWorld);
+    _rPoleW.set(0.22, 0.48, 0.0).applyMatrix4(bodyGroup.matrixWorld);
+    _lBackW.set(-0.92, 0.30, 0.25).transformDirection(bodyGroup.matrixWorld);
+    _rBackW.set(0.92, 0.30, 0.25).transformDirection(bodyGroup.matrixWorld);
 
     // 1) SAĞ KOL: Direksiyonu sıkıca kavrama IK çözümü (2:30 simit tüpü kapalı yumruğun tam içinde!)
     rightWristMarker.getWorldPosition(_rWriW);
