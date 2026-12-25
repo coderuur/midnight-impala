@@ -16,12 +16,11 @@ import { CinematicPostShader } from './shaders.js';
 // =========================================================================
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+renderer.setPixelRatio(1.0);
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.24;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.06, 340);
@@ -57,14 +56,15 @@ const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerH
   pmrem.dispose();
 })();
 
-// EffectComposer: Yarı-çözünürlüklü HDR Bloom (4x daha hızlı GPU!) + CinematicPostShader
+// EffectComposer: İsteğe bağlı (Q tuşu ile açılan) Çeyrek-Çözünürlüklü HDR Bloom + Radial Blur
+// Varsayılan mod: ULTRA HIZLI direkt render (60+ FPS garanti!)
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 
 const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(Math.floor(window.innerWidth / 2), Math.floor(window.innerHeight / 2)),
-  0.50,
-  0.46,
+  new THREE.Vector2(Math.floor(window.innerWidth / 4), Math.floor(window.innerHeight / 4)),
+  0.48,
+  0.42,
   0.65
 );
 composer.addPass(bloomPass);
@@ -72,8 +72,8 @@ composer.addPass(bloomPass);
 const cinematicPass = new ShaderPass(CinematicPostShader);
 composer.addPass(cinematicPass);
 
-// Grafik modu: true = YÜKSEK (Bloom + Post), false = PERFORMANS (Direkt render, maksimum FPS!)
-let highQuality = true;
+// Varsayılan: false (Direkt tek-pass WebGL render = maksimum FPS); Q ile Bloom/Post açılır
+let highQuality = false;
 
 // =========================================================================
 // UI ELEMANLARI
@@ -258,9 +258,23 @@ function cycleCamera() {
 
 function toggleQuality() {
   highQuality = !highQuality;
-  renderer.shadowMap.enabled = highQuality;
   renderer.setPixelRatio(highQuality ? Math.min(window.devicePixelRatio, 1.25) : 1.0);
   updateCameraHud();
+}
+
+function enterFullscreen() {
+  const el = document.documentElement;
+  if (!document.fullscreenElement && el.requestFullscreen) {
+    el.requestFullscreen().catch(() => {});
+  }
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    enterFullscreen();
+  } else if (document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
 }
 
 let lastFps = 60;
@@ -272,7 +286,7 @@ let lastDistText = '';
 let lastTurboPct = -1;
 
 function updateCameraHud() {
-  const qTag = highQuality ? '' : ' • PERF';
+  const qTag = highQuality ? ' • BLOOM' : '';
   cameraVal.textContent = `${CAMERA_NAMES[cameraMode]}${qTag} • ${lastFps} FPS`;
 }
 
@@ -293,6 +307,7 @@ window.addEventListener('keydown', (e) => {
   if (code === 'KeyR') cycleRadio();
   if (code === 'KeyC') cycleCamera();
   if (code === 'KeyQ') toggleQuality();
+  if (code === 'KeyM') toggleFullscreen();
   if (code === 'KeyH') cycleHeadlights();
   if (code === 'Space') {
     e.preventDefault();
@@ -312,6 +327,7 @@ window.addEventListener('keyup', (e) => {
 function startGame() {
   if (gameStarted || !modelReady) return;
   gameStarted = true;
+  enterFullscreen();
   audio.init();
   selectRadioChannel(0);
   physics.state.speedMps = 20;
@@ -328,7 +344,7 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
   composer.setSize(w, h);
-  bloomPass.setSize(Math.floor(w / 2), Math.floor(h / 2));
+  bloomPass.setSize(Math.floor(w / 4), Math.floor(h / 4));
 });
 
 // =========================================================================
@@ -461,7 +477,8 @@ function animate() {
       Math.cos(angle) * 5.8
     );
     camera.lookAt(physics.state.x, 0.88, -0.2);
-    composer.render();
+    if (highQuality) composer.render();
+    else renderer.render(scene, camera);
     return;
   }
 

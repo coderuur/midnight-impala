@@ -84,9 +84,8 @@ export function createImpala(onLoaded, onProgress) {
           if (obj.name === 'DonutDrive_LP') donutNode = obj;
 
           if (obj.isMesh) {
-            // Sadece ana dış gövde gölge düşürsün (69 alt parçanın tamamını shadow map'e çizmek yerine dev performans artışı!)
-            obj.castShadow = obj.name.includes('CarUP') || obj.name.includes('Wheel');
-            obj.receiveShadow = true;
+            obj.castShadow = false;
+            obj.receiveShadow = false;
 
             const mat = obj.material;
             if (!mat) return;
@@ -97,7 +96,6 @@ export function createImpala(onLoaded, onProgress) {
               mat.depthWrite = false;
               mat.roughness = 0.08;
               mat.metalness = 0.15;
-              obj.castShadow = false;
               obj.renderOrder = 2;
             }
 
@@ -114,16 +112,15 @@ export function createImpala(onLoaded, onProgress) {
             if (obj.name.includes('LampBulb')) {
               const bulbMat = mat.clone();
               bulbMat.emissive = new THREE.Color(0xffe6b8);
-              bulbMat.emissiveIntensity = 3.2;
+              bulbMat.emissiveIntensity = 3.5;
               obj.material = bulbMat;
               glbLampMaterials.push(bulbMat);
             }
 
-            // Gerçek arka stop camları (ColorLamp_LP) kırmızı parlasın — havada asılı sahte küre yok!
             if (obj.name.includes('ColorLamp')) {
               const stopMat = mat.clone();
-              stopMat.emissive = new THREE.Color(0xff1414);
-              stopMat.emissiveIntensity = 2.6;
+              stopMat.emissive = new THREE.Color(0xff1818);
+              stopMat.emissiveIntensity = 3.0;
               obj.material = stopMat;
             }
           }
@@ -145,6 +142,14 @@ export function createImpala(onLoaded, onProgress) {
           pivot.attach(donutNode);
           glbSteeringPivot = pivot;
         }
+
+        // Statik GLB düğümlerinde her kare matris yeniden hesaplamasını kapat (büyük CPU kazancı!)
+        root.traverse((obj) => {
+          if (obj !== donutNode && obj !== glbSteeringPivot) {
+            obj.updateMatrix();
+            obj.matrixAutoUpdate = false;
+          }
+        });
 
         if (onLoaded) onLoaded();
       },
@@ -404,10 +409,10 @@ export function createImpala(onLoaded, onProgress) {
     fbxLoader.load(
       './models/cig/cig.fbx',
       (fbx) => {
+        // Paketten uzakta uçan tek sigarayı ve içteki tüm sigara silindirlerini kaldır (sadece paket kalsın -> yüksek FPS!)
         fbx.traverse((o) => {
           if (o.isMesh) {
-            // Paketten uzakta uçan tek sigarayı ve içteki görünmeyen 16 sigarayı gizle
-            if (o.name === 'cigarettepCylinder1' || o.name.match(/^pCylinder([5-9]|1[0-9]|20)$/)) {
+            if (o.name === 'cigarettepCylinder1' || o.name.match(/^pCylinder([3-9]|1[0-9]|20)$/)) {
               o.visible = false;
               o.geometry?.dispose();
               return;
@@ -415,7 +420,7 @@ export function createImpala(onLoaded, onProgress) {
             const assign = (m) => matMap[m?.name] || new THREE.MeshStandardMaterial({ color: 0xd9d2c5, roughness: 0.6 });
             o.material = Array.isArray(o.material) ? o.material.map(assign) : assign(o.material);
             o.castShadow = false;
-            o.receiveShadow = true;
+            o.receiveShadow = false;
           }
         });
 

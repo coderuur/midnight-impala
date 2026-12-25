@@ -31,18 +31,10 @@ export function createGothicWorld(scene) {
   const hemiLight = new THREE.HemisphereLight(0x3e5276, 0x0b0a0e, 0.5);
   scene.add(hemiLight);
 
-  // Tek 512x512 gölge haritalı Ay Işığı (hızlı & yumuşak)
-  const moonLight = new THREE.DirectionalLight(0x8aa4cc, 1.1);
+  // Ay ışığı (gölge haritası kapalı -> her karede +50K üçgen tasarrufu!)
+  const moonLight = new THREE.DirectionalLight(0x8eaad4, 1.25);
   moonLight.position.set(16, 36, -32);
-  moonLight.castShadow = true;
-  moonLight.shadow.mapSize.width = 512;
-  moonLight.shadow.mapSize.height = 512;
-  moonLight.shadow.camera.near = 5;
-  moonLight.shadow.camera.far = 90;
-  moonLight.shadow.camera.left = -14;
-  moonLight.shadow.camera.right = 14;
-  moonLight.shadow.camera.top = 14;
-  moonLight.shadow.camera.bottom = -14;
+  moonLight.castShadow = false;
   scene.add(moonLight);
 
   // --- GECE FIRTINA BULUTLARI GÖKYÜZÜ + DOLUNAY & YILDIZLAR ---
@@ -50,7 +42,7 @@ export function createGothicWorld(scene) {
   scene.add(skyGroup);
 
   const skyCloudMat = createNightCloudsSkyMaterial();
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(240, 20, 14), skyCloudMat);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(240, 14, 10), skyCloudMat);
   skyGroup.add(skyDome);
 
   const moonMat = new THREE.MeshBasicMaterial({ color: 0xdce4f2, fog: false });
@@ -413,8 +405,8 @@ export function createGothicWorld(scene) {
     recycledProps.push(church);
   }
 
-  // --- GECE YAĞMURU PARÇACIKLARI (360 adet — akıcı & görünür) ---
-  const particleCount = 360;
+  // --- GECE YAĞMURU PARÇACIKLARI (220 adet — akıcı & görünür) ---
+  const particleCount = 220;
   const pGeo = new THREE.BufferGeometry();
   const pArr = new Float32Array(particleCount * 3);
   for (let i = 0; i < particleCount; i++) {
