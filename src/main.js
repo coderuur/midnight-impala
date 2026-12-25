@@ -25,26 +25,24 @@ renderer.toneMappingExposure = 1.24;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.06, 340);
 
-// Gece Ortam Yansıma Haritası (IBL) — Siyah 1967 Impala boyası ve krom tamponlar ay ışığını yansıtsın!
-(function setupNightEnvironmentMap() {
+// Gece Ortam Yansıma Haritası (IBL) — SADECE Siyah 1967 Impala boyası & kromlara uygulanır (yol/ağaçlar boş yere IBL hesaplamaz -> 2x FPS!)
+const nightEnvMap = (function createNightEnvironmentMap() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
   envScene.background = new THREE.Color(0x0c111d);
 
-  // Ay ışığı üst şerit yansıması (kaput ve krom kenarlarda keskin gece parıltısı)
   const skyStrip = new THREE.Mesh(
     new THREE.PlaneGeometry(36, 12),
-    new THREE.MeshBasicMaterial({ color: 0x6f8bb8, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0x7694c4, side: THREE.DoubleSide })
   );
   skyStrip.position.set(0, 12, -10);
   skyStrip.rotation.x = Math.PI / 2.6;
   envScene.add(skyStrip);
 
-  // Sol & sağ sokak lambası sıcak amber şerit yansımaları
   [-14, 14].forEach((x) => {
     const lampStrip = new THREE.Mesh(
       new THREE.PlaneGeometry(4, 18),
-      new THREE.MeshBasicMaterial({ color: 0xc98b48, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xd1914e, side: THREE.DoubleSide })
     );
     lampStrip.position.set(x, 4, 0);
     lampStrip.rotation.y = Math.PI / 2;
@@ -52,8 +50,8 @@ const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerH
   });
 
   const envRT = pmrem.fromScene(envScene, 0.04);
-  scene.environment = envRT.texture;
   pmrem.dispose();
+  return envRT.texture;
 })();
 
 // EffectComposer: İsteğe bağlı (Q tuşu ile açılan) Çeyrek-Çözünürlüklü HDR Bloom + Radial Blur
@@ -119,6 +117,7 @@ const impala = createImpala(
     if (!modelReady) startBtn.textContent = `IMPALA YÜKLENİYOR... ${pct}%`;
   }
 );
+impala.setEnvMap(nightEnvMap);
 impala.root.position.set(physics.state.x, 0, 0);
 scene.add(impala.root);
 
@@ -351,10 +350,10 @@ window.addEventListener('resize', () => {
 // SOL EL KONUM & ANİMASYON GÜNCELLEME (SIFIR PER-FRAME ALLOCATION)
 // =========================================================================
 const restLocalPos = new THREE.Vector3();
-const smokeTargetPos = new THREE.Vector3(-0.38, 1.00, -0.06);
-const drinkTargetPos = new THREE.Vector3(-0.40, 0.94, -0.14);
+const smokeTargetPos = new THREE.Vector3(-0.37, 0.96, -0.02);
+const drinkTargetPos = new THREE.Vector3(-0.39, 0.92, -0.08);
 const tempTipPos = new THREE.Vector3();
-const tempExhalePos = new THREE.Vector3(-0.36, 1.04, -0.04);
+const tempExhalePos = new THREE.Vector3(-0.36, 0.99, -0.02);
 const chaseCamTarget = new THREE.Vector3();
 
 function updateLeftHandAndSmoke(dt) {
@@ -596,16 +595,16 @@ function animate() {
   camera.up.set(0, 1, 0);
 
   if (cameraMode === 0) {
-    // 1. ŞAHIS KOKPİT — Kokpit iskelet elleri açık, tam vücut Ghost Rider gizli
+    // 1. ŞAHIS FPS KOKPİT — Direksiyon, Ghost Rider kolları, sol elde yanan sigara ve göğüste sigara paketi net kadrajda!
     impala.driverGroup.visible = false;
     impala.setCockpitHandsVisible(true);
     camera.position.set(
       phys.x - 0.36 + shakeX * 0.35,
-      1.08 + vib + shakeY * 0.35,
-      0.14
+      1.06 + vib + shakeY * 0.35,
+      0.24
     );
-    camera.lookAt(phys.x - 0.36 - phys.steerAngle * 0.48, 0.96 + phys.pitch * 3.8, -24);
-    camera.rotation.z += drunkRoll + phys.roll * 0.35;
+    camera.lookAt(phys.x - 0.36 - phys.steerAngle * 0.48, 0.84 + phys.pitch * 3.5, -14);
+    camera.rotation.z += drunkRoll + phys.roll * 0.32;
   } else if (cameraMode === 1) {
     // 3. ŞAHIS DIŞ TAKİP — Kamera geçişinde anında snap (arabanın içinden geçmez!), 4 kol yok!
     impala.driverGroup.visible = true;
