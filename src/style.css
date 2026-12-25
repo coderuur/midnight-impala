@@ -165,10 +165,16 @@ html, body, #app {
   transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
 }
 
-#start-btn:hover {
+#start-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   filter: brightness(1.1);
   box-shadow: 0 0 38px rgba(230, 120, 45, 0.55);
+}
+
+#start-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+  filter: grayscale(0.4);
 }
 
 /* HUD */

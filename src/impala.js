@@ -24,7 +24,7 @@ function createSmokeTexture() {
  * + Gerçek Direksiyon Üzerinde Sol & Sağ İskelet Eller (Sigara & Viski Şişesi)
  * + Gölgeli Farlar, Fresnel Volumetrik Hüzmeler, Egzoz Turbo Alevleri
  */
-export function createImpala(onLoaded) {
+export function createImpala(onLoaded, onProgress) {
   const car = new THREE.Group();
   const bodyGroup = new THREE.Group();
   car.add(bodyGroup);
@@ -61,86 +61,94 @@ export function createImpala(onLoaded) {
   bodyGroup.add(modelHolder);
 
   const loader = new GLTFLoader();
-  loader.load(
-    './models/chevrolet_impala_1967.glb',
-    (gltf) => {
-      const root = gltf.scene;
-      root.scale.setScalar(MODEL_SCALE);
-      root.rotation.y = Math.PI;
-      root.position.set(0, MODEL_Y_OFFSET, 0);
+  const modelUrl = './models/chevrolet_impala_1967.glb?v=141';
 
-      let donutNode = null;
+  function loadModel(attempt = 1) {
+    loader.load(
+      modelUrl,
+      (gltf) => {
+        const root = gltf.scene;
+        root.scale.setScalar(MODEL_SCALE);
+        root.rotation.y = Math.PI;
+        root.position.set(0, MODEL_Y_OFFSET, 0);
 
-      root.traverse((obj) => {
-        if (obj.name === 'DonutDrive_LP') donutNode = obj;
-        if (obj.name === 'Wcleaner_LP') glbWiperNodes.push(obj);
+        let donutNode = null;
 
-        if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
+        root.traverse((obj) => {
+          if (obj.name === 'DonutDrive_LP') donutNode = obj;
+          if (obj.name === 'Wcleaner_LP') glbWiperNodes.push(obj);
 
-          const mat = obj.material;
-          if (!mat) return;
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
 
-          // Camları kokpit ve dış görünüm için berrak, gerçekçi karanlık cam yap
-          if (mat.name === 'Window_M' || obj.name.includes('Glass')) {
-            mat.transparent = true;
-            mat.opacity = 0.24;
-            mat.depthWrite = false;
-            mat.roughness = 0.08;
-            mat.metalness = 0.15;
-            obj.castShadow = false;
+            const mat = obj.material;
+            if (!mat) return;
+
+            if (mat.name === 'Window_M' || obj.name.includes('Glass')) {
+              mat.transparent = true;
+              mat.opacity = 0.24;
+              mat.depthWrite = false;
+              mat.roughness = 0.08;
+              mat.metalness = 0.15;
+              obj.castShadow = false;
+            }
+
+            if (mat.name === 'UpCar_M1') {
+              mat.metalness = Math.max(mat.metalness ?? 0.5, 0.72);
+              mat.roughness = Math.min(mat.roughness ?? 0.4, 0.24);
+            }
+
+            if (mat.name === 'Chrome_M' || mat.name === 'FrontChromes_M') {
+              mat.metalness = 0.92;
+              mat.roughness = 0.16;
+            }
+
+            if (obj.name.includes('LampBulb')) {
+              const bulbMat = mat.clone();
+              bulbMat.emissive = new THREE.Color(0xffe6b8);
+              bulbMat.emissiveIntensity = 3.2;
+              obj.material = bulbMat;
+              glbLampMaterials.push(bulbMat);
+            }
           }
+        });
 
-          // Siyah araba boyasına parlak gece yansıması ayarı
-          if (mat.name === 'UpCar_M1') {
-            mat.metalness = Math.max(mat.metalness ?? 0.5, 0.72);
-            mat.roughness = Math.min(mat.roughness ?? 0.4, 0.26);
-          }
+        modelHolder.add(root);
+        root.updateMatrixWorld(true);
 
-          // Krom parçaları parlak ayna gibi yap
-          if (mat.name === 'Chrome_M' || mat.name === 'FrontChromes_M') {
-            mat.metalness = 0.92;
-            mat.roughness = 0.16;
-          }
+        if (donutNode && donutNode.parent) {
+          const box = new THREE.Box3().setFromObject(donutNode);
+          const worldCenter = new THREE.Vector3();
+          box.getCenter(worldCenter);
 
-          // Ön far ampulleri HDR Bloom ile parlasın
-          if (obj.name.includes('LampBulb')) {
-            const bulbMat = mat.clone();
-            bulbMat.emissive = new THREE.Color(0xffe6b8);
-            bulbMat.emissiveIntensity = 3.2;
-            obj.material = bulbMat;
-            glbLampMaterials.push(bulbMat);
-          }
+          const pivot = new THREE.Group();
+          bodyGroup.attach(pivot);
+          pivot.position.copy(bodyGroup.worldToLocal(worldCenter.clone()));
+          pivot.rotation.x = STEER_TILT_X;
+          bodyGroup.updateMatrixWorld(true);
+          pivot.attach(donutNode);
+          glbSteeringPivot = pivot;
         }
-      });
 
-      modelHolder.add(root);
-      root.updateMatrixWorld(true);
-
-      // Gerçek direksiyonu (DonutDrive_LP) kendi merkezinden dönebilecek pivot'a al
-      if (donutNode && donutNode.parent) {
-        const box = new THREE.Box3().setFromObject(donutNode);
-        const worldCenter = new THREE.Vector3();
-        box.getCenter(worldCenter);
-
-        const pivot = new THREE.Group();
-        bodyGroup.attach(pivot);
-        pivot.position.copy(bodyGroup.worldToLocal(worldCenter.clone()));
-        pivot.rotation.x = STEER_TILT_X;
-        bodyGroup.updateMatrixWorld(true);
-        pivot.attach(donutNode);
-        glbSteeringPivot = pivot;
+        if (onLoaded) onLoaded();
+      },
+      (xhr) => {
+        if (onProgress && xhr.total > 0) {
+          onProgress(Math.min(99, Math.round((xhr.loaded / xhr.total) * 100)));
+        }
+      },
+      (err) => {
+        console.error('Impala GLB yüklenemedi (deneme ' + attempt + '):', err);
+        if (attempt < 3) {
+          setTimeout(() => loadModel(attempt + 1), 800);
+        } else if (onLoaded) {
+          onLoaded(err);
+        }
       }
-
-      if (onLoaded) onLoaded();
-    },
-    undefined,
-    (err) => {
-      console.error('Impala GLB yüklenemedi:', err);
-      if (onLoaded) onLoaded(err);
-    }
-  );
+    );
+  }
+  loadModel();
 
   // =========================================================================
   // 2. ARKA STOPLAR, EGZOZ TURBO ALEVLERİ & KOKPİT IŞIKLARI

@@ -100,13 +100,22 @@ const radioBtns = document.querySelectorAll('.radio-btn');
 const btnSmoke = document.getElementById('btn-smoke');
 const btnDrink = document.getElementById('btn-drink');
 
-startBtn.textContent = 'IMPALA YÜKLENİYOR...';
+startBtn.disabled = true;
+startBtn.textContent = 'IMPALA YÜKLENİYOR... 0%';
 
+let modelReady = false;
 const world = createGothicWorld(scene);
 const physics = createCarPhysics();
-const impala = createImpala(() => {
-  startBtn.textContent = 'KONTAĞI ÇEVİR';
-});
+const impala = createImpala(
+  () => {
+    modelReady = true;
+    startBtn.disabled = false;
+    startBtn.textContent = 'KONTAĞI ÇEVİR';
+  },
+  (pct) => {
+    if (!modelReady) startBtn.textContent = `IMPALA YÜKLENİYOR... ${pct}%`;
+  }
+);
 impala.root.position.set(physics.state.x, 0, 0);
 scene.add(impala.root);
 
@@ -274,7 +283,7 @@ window.addEventListener('keyup', (e) => {
 });
 
 function startGame() {
-  if (gameStarted) return;
+  if (gameStarted || !modelReady) return;
   gameStarted = true;
   audio.init();
   selectRadioChannel(0);
