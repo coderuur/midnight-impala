@@ -44,14 +44,14 @@ html, body, #app {
   background: radial-gradient(circle at center, rgba(110, 180, 220, 0.08) 20%, rgba(40, 85, 130, 0.55) 100%);
 }
 
-#damage-overlay {
+#turbo-overlay {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 4;
   opacity: 0;
-  background: radial-gradient(circle at center, transparent 40%, rgba(200, 30, 30, 0.65) 100%);
-  transition: opacity 0.15s ease;
+  background: radial-gradient(circle at center, transparent 42%, rgba(255, 92, 22, 0.36) 85%, rgba(255, 145, 40, 0.55) 100%);
+  transition: opacity 0.14s ease;
 }
 
 /* Start Screen */
@@ -281,6 +281,42 @@ html, body, #app {
   margin-top: 3px;
 }
 
+.turbo-wrap {
+  margin-top: 9px;
+}
+
+.turbo-label {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: #e69d5c;
+  margin-bottom: 4px;
+}
+
+.turbo-bar {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 130, 45, 0.3);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.turbo-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #ff5218 0%, #ffb43b 100%);
+  box-shadow: 0 0 10px rgba(255, 105, 30, 0.75);
+  transition: width 0.06s linear;
+}
+
+.speed-cluster.boosting .speed-num {
+  color: #ff9f43;
+  text-shadow: 0 0 22px rgba(255, 95, 25, 0.85);
+}
+
 .headlight-status {
   margin-top: 8px;
   font-family: 'JetBrains Mono', monospace;
@@ -357,14 +393,52 @@ html, body, #app {
   transition: left 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.radio-station-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
 .radio-station-name {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10.5px;
   color: #e8cfa6;
-  margin-bottom: 8px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.eq-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.eq-bars span {
+  width: 3px;
+  height: 3px;
+  background: #6ee08d;
+  border-radius: 1px;
+  animation: eqBounce 0.55s ease-in-out infinite alternate;
+}
+
+.eq-bars span:nth-child(2) { animation-delay: 0.14s; }
+.eq-bars span:nth-child(3) { animation-delay: 0.28s; }
+.eq-bars span:nth-child(4) { animation-delay: 0.42s; }
+
+.eq-bars.off span {
+  animation: none;
+  height: 2px;
+  background: #555;
+}
+
+@keyframes eqBounce {
+  from { height: 2px; }
+  to { height: 12px; }
 }
 
 .radio-buttons {

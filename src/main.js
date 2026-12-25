@@ -20,7 +20,7 @@ const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerH
 
 const world = createGothicWorld(scene);
 const impala = createImpala();
-impala.root.position.set(2.55, 0, 0); // Sağ şeritte başla
+impala.root.position.set(2.55, 0, 0);
 scene.add(impala.root);
 
 const audio = createAudioEngine();
@@ -31,45 +31,48 @@ const audio = createAudioEngine();
 const startScreen = document.getElementById('start-screen');
 const startBtn = document.getElementById('start-btn');
 const hud = document.getElementById('hud');
+const speedCluster = document.querySelector('.speed-cluster');
 const speedVal = document.getElementById('speed-val');
 const distanceVal = document.getElementById('distance-val');
 const cameraVal = document.getElementById('camera-val');
 const headlightVal = document.getElementById('headlight-val');
+const turboFill = document.getElementById('turbo-fill');
+const turboPct = document.getElementById('turbo-pct');
 const eventBanner = document.getElementById('event-banner');
 const eventText = document.getElementById('event-text');
 const paranormalOverlay = document.getElementById('paranormal-overlay');
-const damageOverlay = document.getElementById('damage-overlay');
+const turboOverlay = document.getElementById('turbo-overlay');
 const dialNeedle = document.getElementById('dial-needle');
 const radioStationName = document.getElementById('radio-station-name');
 const radioSignal = document.getElementById('radio-signal');
+const eqBars = document.getElementById('eq-bars');
 const radioBtns = document.querySelectorAll('.radio-btn');
 
 // =========================================================================
 // OYUN DURUMU
 // =========================================================================
 let gameStarted = false;
-let speedMps = 0; // metre / saniye (max ~45 m/s ≈ 162 km/h)
-const MAX_SPEED = 45;
+let speedMps = 0;
+const BASE_MAX_SPEED = 45;   // ~162 km/h
+const TURBO_MAX_SPEED = 76;  // ~274 km/h
+let turboFuel = 100;         // 0..100
 let distanceMeters = 0;
 let carX = 2.55;
 let steerAngle = 0;
 let charmAngle = 0;
 let charmVel = 0;
 
-// Kamera modları: 0 = Kokpit (1. Şahıs), 1 = Dış Takip (3. Şahıs), 2 = Sinematik Ön/Yan
 let cameraMode = 0;
 const CAMERA_NAMES = ['KOKPİT', 'DIŞ TAKİP', 'SİNEMATİK'];
 
-// Far modu: 1 = Kısa Far, 2 = Uzun Far, 0 = Kapalı
 let headlightMode = 1;
 let headlightFlickerTimer = 0;
 let shakeIntensity = 0;
 
-// Tuş durumları
 const keys = {};
 
 // =========================================================================
-// PARANORMAL & TRAFİK GERİ BİLDİRİMLERİ
+// PARANORMAL GERİ BİLDİRİMLER
 // =========================================================================
 const entities = createEntitiesManager(scene, audio, world, {
   onEventStart(message, tone) {
@@ -96,20 +99,13 @@ const entities = createEntitiesManager(scene, audio, world, {
   onHeadlightFlicker(duration) {
     headlightFlickerTimer = Math.max(headlightFlickerTimer, duration);
   },
-  onTrafficCrash() {
-    speedMps *= 0.38;
-    shakeIntensity = 0.28;
-    damageOverlay.style.opacity = '0.9';
-    setTimeout(() => {
-      damageOverlay.style.opacity = '0';
-    }, 320);
-  },
 });
 
 // =========================================================================
 // RADYO KONTROLÜ
 // =========================================================================
 function selectRadioChannel(ch) {
+  audio.init();
   audio.setRadioChannel(ch);
 
   radioBtns.forEach((btn) => {
@@ -121,13 +117,14 @@ function selectRadioChannel(ch) {
     impala.radioScreenMat.color.setHex(0x0c1410);
     radioSignal.textContent = '○ KAPALI';
     radioSignal.classList.remove('static');
+    eqBars.classList.add('off');
   } else {
     const st = RADIO_STATIONS[ch];
     radioStationName.textContent = st.name;
     dialNeedle.style.left = st.needlePos;
-    // 3D göğüsteki radyo ibresini de kaydır!
     impala.radioDialNeedle.position.x = -0.04 + ch * 0.065;
     impala.radioScreenMat.color.setHex(0x267546);
+    eqBars.classList.remove('off');
   }
 }
 
@@ -194,7 +191,7 @@ function startGame() {
   gameStarted = true;
   audio.init();
   selectRadioChannel(0);
-  speedMps = 18; // Tatlı bir gece seyir hızıyla başla (~65 km/h)
+  speedMps = 18;
   startScreen.classList.add('fade-out');
   hud.classList.remove('hidden');
 }
@@ -218,7 +215,6 @@ function animate() {
   const elapsed = clock.elapsedTime;
 
   if (!gameStarted) {
-    // Başlangıç ekranında siyah Impala ve kovboy şapkalı iskelet etrafında sinematik dönüş!
     impala.driverGroup.visible = true;
     world.update(dt, 10, elapsed);
     const angle = elapsed * 0.28;
@@ -232,19 +228,33 @@ function animate() {
     return;
   }
 
-  // --- 1. HIZ & GAZ / FREN FİZİĞİ ---
+  // --- 1. HIZ, GAZ, FREN & HELLFIRE TURBO (SHIFT) ---
   const accelInput = keys['KeyW'] || keys['ArrowUp'];
   const brakeInput = keys['KeyS'] || keys['ArrowDown'];
+  const shiftPressed = keys['ShiftLeft'] || keys['ShiftRight'];
+  const turboActive = Boolean(shiftPressed && turboFuel > 1 && !brakeInput);
 
-  if (accelInput) {
-    speedMps += 18 * dt;
-  } else if (brakeInput) {
-    speedMps -= 28 * dt;
+  if (turboActive) {
+    turboFuel = Math.max(0, turboFuel - 26 * dt);
+    speedMps += 42 * dt;
   } else {
-    // Hafif motor freni (ancak gece gezintisi için tamamen 0'a çakılmaz, yavaşlar)
-    speedMps -= 3.2 * dt;
+    turboFuel = Math.min(100, turboFuel + 20 * dt);
+    if (accelInput) {
+      speedMps += 18 * dt;
+    } else if (brakeInput) {
+      speedMps -= 30 * dt;
+    } else {
+      speedMps -= 3.2 * dt;
+    }
   }
-  speedMps = THREE.MathUtils.clamp(speedMps, 0, MAX_SPEED);
+
+  const maxCap = turboActive ? TURBO_MAX_SPEED : BASE_MAX_SPEED;
+  if (!turboActive && speedMps > BASE_MAX_SPEED) {
+    // Turbo bırakılınca hız yumuşakça normal sınıra süzülür
+    speedMps = Math.max(BASE_MAX_SPEED, speedMps - 18 * dt);
+  } else {
+    speedMps = THREE.MathUtils.clamp(speedMps, 0, maxCap);
+  }
   distanceMeters += speedMps * dt;
 
   // --- 2. DİREKSİYON & ŞERİT KONTROLÜ ---
@@ -254,12 +264,11 @@ function animate() {
   steerAngle += (targetSteer - steerAngle) * Math.min(1, dt * 8.5);
 
   const steerEffectiveness = Math.min(1, speedMps / 8);
-  carX -= steerAngle * 7.8 * steerEffectiveness * dt;
+  carX -= steerAngle * 8.2 * steerEffectiveness * dt;
   carX = THREE.MathUtils.clamp(carX, -4.15, 4.15);
 
   impala.root.position.x = carX;
 
-  // Araba gövdesi şerit değiştirirken hafif yatar (classic Impala süspansiyonu!)
   impala.bodyGroup.rotation.z = THREE.MathUtils.lerp(
     impala.bodyGroup.rotation.z,
     -steerAngle * 0.045 * steerEffectiveness,
@@ -271,29 +280,40 @@ function animate() {
     dt * 7
   );
 
-  // Motor ve asfalt titreşimi
-  const vib = (Math.sin(elapsed * 42) * 0.002 + Math.cos(elapsed * 27) * 0.0015) * (0.4 + speedMps / MAX_SPEED);
+  // Turbo ve asfalt titreşimi
+  const boostVib = turboActive ? 0.0055 : 0;
+  const vib =
+    (Math.sin(elapsed * 42) * (0.002 + boostVib) + Math.cos(elapsed * 27) * 0.0015) *
+    (0.4 + speedMps / TURBO_MAX_SPEED);
   impala.bodyGroup.position.y = vib;
 
-  // --- 3. İÇ MEKAN ANİMASYONLARI (DİREKSİYON, İSKELET ELLER, GÖSTERGELER, KOLYE) ---
+  // --- 3. İÇ MEKAN & TURBO EGZOZ ALEVİ ANİMASYONLARI ---
   impala.steeringWheelGroup.rotation.z = steerAngle * 0.72;
 
-  const speedRatio = speedMps / MAX_SPEED;
-  // Gösterge ibreleri (saat yönünde dönüş)
-  impala.speedNeedlePivot.rotation.z = 2.1 - speedRatio * 4.1;
-  const rpmWave = 0.22 + ((speedRatio * 3.2) % 0.78);
+  const speedRatio = Math.min(1, speedMps / TURBO_MAX_SPEED);
+  impala.speedNeedlePivot.rotation.z = 2.1 - speedRatio * 4.3;
+  const rpmWave = turboActive ? 0.96 + Math.sin(elapsed * 32) * 0.04 : 0.22 + ((speedRatio * 3.2) % 0.78);
   impala.rpmNeedlePivot.rotation.z = 2.1 - rpmWave * 3.8;
 
-  // Dikiz aynasından sallanan gotik haç fiziği
+  // Sallanan gotik haç
   const charmForce = -charmAngle * 22 - steerAngle * 4.5 * steerEffectiveness;
   charmVel += charmForce * dt;
   charmVel *= Math.pow(0.18, dt);
   charmAngle += charmVel * dt;
   impala.charmPivot.rotation.z = charmAngle;
 
-  // İskelet kafası ve göz ateşi hafif titreşimi
-  impala.skullFireLight.intensity = 0.8 + Math.sin(elapsed * 18) * 0.25;
+  // İskelet göz ateşi & arka egzoz turbo alevleri
+  impala.skullFireLight.intensity = (turboActive ? 2.4 : 0.85) + Math.sin(elapsed * 22) * 0.35;
   impala.skullGroup.rotation.y = steerAngle * 0.22;
+
+  for (const flame of impala.turboFlames) {
+    flame.visible = turboActive;
+    if (turboActive) {
+      const flicker = 0.85 + Math.random() * 0.55;
+      flame.scale.set(1, 1, flicker);
+    }
+  }
+  impala.turboLight.intensity = turboActive ? 5.5 + Math.random() * 2.5 : 0;
 
   // Tekerlek dönüşü
   for (const w of impala.wheels) {
@@ -318,20 +338,27 @@ function animate() {
     headlightMode === 0 || flickerMult < 0.5 ? 0x332c20 : 0xfff0d0
   );
 
-  // --- 5. DÜNYA, TRAFİK, PARANORMAL OLAYLAR & SES GÜNCELLEMESİ ---
+  // --- 5. DÜNYA, PARANORMAL OLAYLAR & SES ---
   world.update(dt, speedMps, elapsed);
   entities.update(dt, speedMps, carX);
-  audio.update(dt, speedRatio);
+  audio.update(dt, speedRatio, turboActive);
 
-  // --- 6. KAMERA KONUMLANDIRMA ---
+  // --- 6. KAMERA & DİNAMİK TURBO FOV ---
+  const targetFov = turboActive ? 82 : 64 + (speedMps / BASE_MAX_SPEED) * 4;
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
+    camera.updateProjectionMatrix();
+  }
+
   if (shakeIntensity > 0) {
     shakeIntensity = Math.max(0, shakeIntensity - dt * 0.65);
   }
-  const shakeX = (Math.random() - 0.5) * shakeIntensity;
-  const shakeY = (Math.random() - 0.5) * shakeIntensity;
+  const turboShake = turboActive ? 0.032 : 0;
+  const totalShake = shakeIntensity + turboShake;
+  const shakeX = (Math.random() - 0.5) * totalShake;
+  const shakeY = (Math.random() - 0.5) * totalShake;
 
   if (cameraMode === 0) {
-    // 1. ŞAHIS KOKPİT KAMERASI (İskelet eller direksiyonda, göğüs, radyo, dikiz aynası ve uzun Impala kaputu)
     impala.driverGroup.visible = false;
     camera.position.set(
       carX - 0.44 + shakeX * 0.4,
@@ -340,15 +367,14 @@ function animate() {
     );
     camera.lookAt(carX - 0.44 - steerAngle * 0.45, 1.05, -24);
   } else if (cameraMode === 1) {
-    // 3. ŞAHIS DIŞ TAKİP (Siyah 1967 Impala + Kovboy şapkalı iskelet sürücü arkadan görünür)
     impala.driverGroup.visible = true;
+    const zPull = turboActive ? 6.85 : 6.2;
     camera.position.lerp(
-      new THREE.Vector3(carX * 0.85 + shakeX, 2.15 + shakeY, 6.2),
+      new THREE.Vector3(carX * 0.85 + shakeX, 2.15 + shakeY, zPull),
       Math.min(1, dt * 8)
     );
     camera.lookAt(carX, 1.05, -14);
   } else {
-    // SİNEMATİK ÖN/YAN AÇI (Kovboy şapkalı iskelet sürücüyü ve alevli gözlerini ön camdan gör!)
     impala.driverGroup.visible = true;
     camera.position.set(carX - 1.95 + shakeX, 1.38 + shakeY, -3.45);
     camera.lookAt(carX - 0.35, 1.15, 0.35);
@@ -357,6 +383,10 @@ function animate() {
   // --- 7. HUD GÜNCELLEMESİ ---
   speedVal.textContent = Math.round(speedMps * 3.6);
   distanceVal.textContent = `${(distanceMeters / 1000).toFixed(2)} KM`;
+  turboFill.style.width = `${Math.round(turboFuel)}%`;
+  turboPct.textContent = `${Math.round(turboFuel)}%`;
+  speedCluster.classList.toggle('boosting', turboActive);
+  turboOverlay.style.opacity = turboActive ? '0.85' : '0';
 
   if (audio.getCurrentChannel() !== -1) {
     if (audio.isInterfered()) {

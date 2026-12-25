@@ -202,6 +202,41 @@ export function createImpala() {
   tailGlow.position.set(0, 0.65, 2.75);
   bodyGroup.add(tailGlow);
 
+  // Çift Egzoz & Hellfire Turbo Alevleri (Shift basılınca parlar!)
+  const turboFlames = [];
+  const flameOuterMat = new THREE.MeshBasicMaterial({
+    color: 0xff5a14,
+    transparent: true,
+    opacity: 0.88,
+  });
+  const flameInnerMat = new THREE.MeshBasicMaterial({
+    color: 0x62d4ff,
+    transparent: true,
+    opacity: 0.92,
+  });
+
+  [-0.56, 0.56].forEach((ex) => {
+    const flameGroup = new THREE.Group();
+    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.11, 1.15, 10), flameOuterMat);
+    outer.rotation.x = Math.PI / 2;
+    outer.position.z = 0.58;
+    flameGroup.add(outer);
+
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.72, 8), flameInnerMat);
+    inner.rotation.x = Math.PI / 2;
+    inner.position.z = 0.36;
+    flameGroup.add(inner);
+
+    flameGroup.position.set(ex, 0.34, 2.58);
+    flameGroup.visible = false;
+    bodyGroup.add(flameGroup);
+    turboFlames.push(flameGroup);
+  });
+
+  const turboLight = new THREE.PointLight(0xff6818, 0, 12);
+  turboLight.position.set(0, 0.42, 3.1);
+  bodyGroup.add(turboLight);
+
   // Tekerlekler (4 adet klasik krom jantlı teker)
   const wheels = [];
   const wheelPositions = [
@@ -540,5 +575,7 @@ export function createImpala() {
     roadFillLight,
     headlightMat,
     dashLight,
+    turboFlames,
+    turboLight,
   };
 }

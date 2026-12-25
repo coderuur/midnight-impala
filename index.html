@@ -12,10 +12,10 @@
   <div id="app">
     <canvas id="game-canvas"></canvas>
 
-    <!-- Atmospheric Vignette & Paranormal Flash Overlay -->
+    <!-- Atmospheric Vignette & Paranormal / Turbo Overlays -->
     <div id="vignette"></div>
     <div id="paranormal-overlay"></div>
-    <div id="damage-overlay"></div>
+    <div id="turbo-overlay"></div>
 
     <!-- Start / Title Screen -->
     <div id="start-screen">
@@ -30,10 +30,10 @@
         <div class="controls-preview">
           <div class="ctrl-item"><kbd>W</kbd><kbd>S</kbd> <span>Gaz / Fren</span></div>
           <div class="ctrl-item"><kbd>A</kbd><kbd>D</kbd> <span>Direksiyon</span></div>
+          <div class="ctrl-item"><kbd>SHIFT</kbd> <span>Hellfire Turbo</span></div>
           <div class="ctrl-item"><kbd>R</kbd> <span>Radyo Kanalı</span></div>
           <div class="ctrl-item"><kbd>C</kbd> <span>Kokpit / Dış Kamera</span></div>
           <div class="ctrl-item"><kbd>H</kbd> <span>Uzun / Kısa Far</span></div>
-          <div class="ctrl-item"><kbd>SPACE</kbd> <span>Korna</span></div>
         </div>
 
         <button id="start-btn">KONTAĞI ÇEVİR</button>
@@ -65,6 +65,10 @@
         <div class="speed-cluster">
           <div class="speed-num" id="speed-val">0</div>
           <div class="speed-unit">KM/H</div>
+          <div class="turbo-wrap">
+            <div class="turbo-label"><span>TURBO [SHIFT]</span><span id="turbo-pct">100%</span></div>
+            <div class="turbo-bar"><div class="turbo-fill" id="turbo-fill"></div></div>
+          </div>
           <div class="headlight-status" id="headlight-val">FAR: KISA [H]</div>
         </div>
 
@@ -80,7 +84,10 @@
             </div>
             <div class="dial-needle" id="dial-needle"></div>
           </div>
-          <div class="radio-station-name" id="radio-station-name">66.6 FM — MIDNIGHT BLUES</div>
+          <div class="radio-station-row">
+            <div class="radio-station-name" id="radio-station-name">66.6 FM — MIDNIGHT BLUES</div>
+            <div class="eq-bars" id="eq-bars"><span></span><span></span><span></span><span></span></div>
+          </div>
           <div class="radio-buttons">
             <button class="radio-btn active" data-ch="0">66.6</button>
             <button class="radio-btn" data-ch="1">88.9</button>

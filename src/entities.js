@@ -1,95 +1,18 @@
 import * as THREE from 'three';
 
 /**
- * Normal Trafik Arabaları + 6 Çeşit Paranormal Gece Olayı Yöneticisi
+ * Paranormal Gece Olayları Yöneticisi (6 Çeşit Paranormal Olay — Trafik Yok)
  */
 export function createEntitiesManager(scene, audio, world, callbacks) {
-  const trafficGroup = new THREE.Group();
   const paranormalGroup = new THREE.Group();
-  scene.add(trafficGroup);
   scene.add(paranormalGroup);
 
-  const trafficCars = [];
   const activeEvents = [];
 
-  // Şerit merkezleri: Sol (karşı şerit) = -2.55, Sağ (bizim şerit) = +2.55
   const LANE_LEFT = -2.55;
   const LANE_RIGHT = 2.55;
 
-  // =========================================================================
-  // 1. NORMAL TRAFİK ARABALARI
-  // =========================================================================
-  const trafficColors = [0x1c2028, 0x2b1d1c, 0x1a2620, 0x26262a, 0x2e2820];
-
-  function buildTrafficCar(oncoming) {
-    const g = new THREE.Group();
-    const color = trafficColors[Math.floor(Math.random() * trafficColors.length)];
-    const bodyMat = new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.35 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0b0e14, metalness: 0.8, roughness: 0.2 });
-
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.58, 4.35), bodyMat);
-    chassis.position.y = 0.56;
-    g.add(chassis);
-
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.54, 2.05), glassMat);
-    cabin.position.set(0, 1.08, 0.15);
-    g.add(cabin);
-
-    // Ön Farlar (-Z yönünde)
-    const headMat = new THREE.MeshBasicMaterial({ color: 0xfff1cc });
-    [-0.65, 0.65].forEach((x) => {
-      const f = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.08), headMat);
-      f.position.set(x, 0.62, -2.18);
-      g.add(f);
-    });
-
-    // Arka Stoplar (+Z yönünde)
-    const tailMat = new THREE.MeshBasicMaterial({ color: 0xd91818 });
-    [-0.65, 0.65].forEach((x) => {
-      const t = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.08), tailMat);
-      t.position.set(x, 0.62, 2.18);
-      g.add(t);
-    });
-
-    if (oncoming) {
-      // Karşıdan gelen araba bize doğru (+Z) dönsün ve far ışığı yaysın
-      g.rotation.y = Math.PI;
-      const beam = new THREE.PointLight(0xffe7b8, 3.8, 20);
-      beam.position.set(0, 0.75, -2.6);
-      g.add(beam);
-    } else {
-      const redGlow = new THREE.PointLight(0xff1e1e, 1.6, 8);
-      redGlow.position.set(0, 0.7, 2.6);
-      g.add(redGlow);
-    }
-
-    return g;
-  }
-
-  let trafficSpawnTimer = 3.5;
-
-  function spawnTrafficCar() {
-    const oncoming = Math.random() < 0.58;
-    const mesh = buildTrafficCar(oncoming);
-    const laneX = oncoming ? LANE_LEFT : LANE_RIGHT;
-    mesh.position.set(laneX, 0, -185 - Math.random() * 45);
-    trafficGroup.add(mesh);
-
-    trafficCars.push({
-      mesh,
-      oncoming,
-      laneX,
-      // Kendi şeridinde giden araç ~14-20 m/s, karşıdan gelen ~22-30 m/s
-      worldSpeed: oncoming ? -(22 + Math.random() * 8) : 13 + Math.random() * 6,
-      hit: false,
-      whooshed: false,
-    });
-  }
-
-  // =========================================================================
-  // 2. PARANORMAL OLAYLAR (6 ÇEŞİT)
-  // =========================================================================
-  let eventTimer = 9.0; // İlk paranormal olay yaklaşık 9 saniye sonra
+  let eventTimer = 8.0;
   let lastEventType = -1;
 
   function spawnGhostOnRoad() {
@@ -100,7 +23,6 @@ export function createEntitiesManager(scene, audio, world, callbacks) {
       opacity: 0.72,
     });
 
-    // Uzun süzülen gotik hayalet silueti
     const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.52, 2.15, 10), ghostMat);
     cloak.position.y = 1.1;
     g.add(cloak);
@@ -109,7 +31,6 @@ export function createEntitiesManager(scene, audio, world, callbacks) {
     head.position.y = 2.28;
     g.add(head);
 
-    // Parlayan beyaz gözler
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     [-0.08, 0.08].forEach((ex) => {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), eyeMat);
@@ -140,7 +61,6 @@ export function createEntitiesManager(scene, audio, world, callbacks) {
         this.age += dt;
         g.position.z += speedMps * dt;
         g.position.y = Math.sin(this.age * 3.5) * 0.18;
-        // Araba çok yaklaşınca ürpertici şekilde kaybolur!
         if (!this.vanished && g.position.z > -11) {
           this.vanished = true;
           audio.triggerParanormalSound('screech');
@@ -246,7 +166,6 @@ export function createEntitiesManager(scene, audio, world, callbacks) {
     skull.position.y = 1.78;
     g.add(skull);
 
-    // Kaldırılmış otostop kolu
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 6), darkMat);
     arm.position.set(-0.42, 1.45, 0);
     arm.rotation.z = 1.15;
@@ -293,7 +212,6 @@ export function createEntitiesManager(scene, audio, world, callbacks) {
       color: 0x35e095,
       transparent: true,
       opacity: 0.42,
-      wireframe: false,
     });
     const wireMat = new THREE.MeshBasicMaterial({
       color: 0x85ffd0,
@@ -334,7 +252,6 @@ export function createEntitiesManager(scene, audio, world, callbacks) {
         g.position.z += (speedMps + 28) * dt;
         g.position.y = 0.18 + Math.sin(this.age * 7) * 0.08;
 
-        // Hayalet arabanın içinden geçersek soğuk şok dalgası!
         if (!this.phased && Math.abs(g.position.z) < 3.5 && Math.abs(g.position.x - playerX) < 1.9) {
           this.phased = true;
           callbacks.onParanormalFlash('cold');
@@ -433,50 +350,11 @@ export function createEntitiesManager(scene, audio, world, callbacks) {
   }
 
   function update(dt, speedMps, playerX) {
-    // --- Trafik Doğurma & Güncelleme ---
-    if (speedMps > 4) {
-      trafficSpawnTimer -= dt;
-      if (trafficSpawnTimer <= 0 && trafficCars.length < 4) {
-        spawnTrafficCar();
-        trafficSpawnTimer = 3.8 + Math.random() * 4.2;
-      }
-    }
-
-    for (let i = trafficCars.length - 1; i >= 0; i--) {
-      const c = trafficCars[i];
-      // Göreli hız: araba bize doğru yaklaşır (speedMps - c.worldSpeed)
-      const relSpeed = speedMps - c.worldSpeed;
-      c.mesh.position.z += relSpeed * dt;
-
-      // Yanından hızlı geçince rüzgar / whoosh sesi
-      if (!c.whooshed && c.mesh.position.z > -3 && c.mesh.position.z < 5 && Math.abs(relSpeed) > 15) {
-        c.whooshed = true;
-        audio.playPassByWhoosh();
-      }
-
-      // Çarpışma kontrolü
-      if (
-        !c.hit &&
-        Math.abs(c.mesh.position.z) < 4.1 &&
-        Math.abs(c.mesh.position.x - playerX) < 1.75
-      ) {
-        c.hit = true;
-        audio.playCrash();
-        callbacks.onTrafficCrash();
-      }
-
-      if (c.mesh.position.z > 32 || c.mesh.position.z < -260) {
-        trafficGroup.remove(c.mesh);
-        trafficCars.splice(i, 1);
-      }
-    }
-
-    // --- Paranormal Olay Zamanlayıcısı ---
-    if (speedMps > 6 && activeEvents.length === 0) {
+    if (speedMps > 5 && activeEvents.length === 0) {
       eventTimer -= dt;
       if (eventTimer <= 0) {
         triggerRandomParanormalEvent();
-        eventTimer = 11 + Math.random() * 9;
+        eventTimer = 10 + Math.random() * 8;
       }
     }
 

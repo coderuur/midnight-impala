@@ -1,8 +1,8 @@
 /**
  * Web Audio API Prosedürel Ses Motoru:
- * - 1967 Impala V8 Motor Homurtusu + Gece Rüzgarı
- * - 4 Kanallı Gotik / Blues / Outlaw Country / Statik Araba Radyosu
- * - Paranormal Olay Sesleri (Kilise Çanı, Fısıltı, Kuzgunlar, Şok) + Korna & Çarpışma
+ * - 1967 Impala V8 Motor Homurtusu + Hellfire Turbo Supercharger Islığı + Gece Rüzgarı
+ * - 4 Kanallı Net & Melodik Gotik / Blues / Outlaw Country / Statik Araba Radyosu
+ * - Paranormal Olay Sesleri + Korna
  */
 export const RADIO_STATIONS = [
   { freq: '66.6', name: '66.6 FM — MIDNIGHT BLUES', needlePos: '13%' },
@@ -21,6 +21,10 @@ export function createAudioEngine() {
   let engineGain = null;
   let engineFilter = null;
 
+  // Turbo supercharger düğümleri
+  let turboOsc = null;
+  let turboGain = null;
+
   // Rüzgar düğümleri
   let windGain = null;
   let windFilter = null;
@@ -28,14 +32,13 @@ export function createAudioEngine() {
   // Radyo düğümleri
   let radioMasterGain = null;
   let radioStaticGain = null;
-  let radioFilter = null;
+  let radioBus = null;
   let currentChannel = 0; // -1 = OFF, 0..3 = istasyonlar
   let interferenceLevel = 0;
   let interferenceTimer = 0;
   let stepIndex = 0;
-  let seqInterval = null;
+  let seqAccum = 0;
 
-  // Beyaz gürültü tamponu (statik, rüzgar, çarpışma için)
   let noiseBuffer = null;
 
   function createNoiseBuffer(audioCtx) {
@@ -48,17 +51,25 @@ export function createAudioEngine() {
     return buffer;
   }
 
+  function ensureRunning() {
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  }
+
   function init() {
     if (started) {
-      if (ctx && ctx.state === 'suspended') ctx.resume();
+      ensureRunning();
       return;
     }
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     ctx = new AudioCtx();
+    ensureRunning();
     noiseBuffer = createNoiseBuffer(ctx);
     started = true;
 
-    // --- 1. V8 MOTOR SESİ ---
+    // --- 1. V8 MOTOR SESİ (Dengeli, radyoyu bastırmaz) ---
     engineOsc1 = ctx.createOscillator();
     engineOsc2 = ctx.createOscillator();
     engineOsc1.type = 'sawtooth';
@@ -68,10 +79,10 @@ export function createAudioEngine() {
 
     engineFilter = ctx.createBiquadFilter();
     engineFilter.type = 'lowpass';
-    engineFilter.frequency.value = 170;
+    engineFilter.frequency.value = 165;
 
     engineGain = ctx.createGain();
-    engineGain.gain.value = 0.09;
+    engineGain.gain.value = 0.055;
 
     engineOsc1.connect(engineFilter);
     engineOsc2.connect(engineFilter);
@@ -80,6 +91,22 @@ export function createAudioEngine() {
 
     engineOsc1.start();
     engineOsc2.start();
+
+    // --- 1B. HELLFIRE TURBO SUPERCHARGER ISLIĞI ---
+    turboOsc = ctx.createOscillator();
+    turboOsc.type = 'sawtooth';
+    turboOsc.frequency.value = 280;
+    const turboFilter = ctx.createBiquadFilter();
+    turboFilter.type = 'bandpass';
+    turboFilter.frequency.value = 820;
+    turboFilter.Q.value = 2.2;
+    turboGain = ctx.createGain();
+    turboGain.gain.value = 0.0001;
+
+    turboOsc.connect(turboFilter);
+    turboFilter.connect(turboGain);
+    turboGain.connect(ctx.destination);
+    turboOsc.start();
 
     // --- 2. GECE RÜZGARI ---
     const windSrc = ctx.createBufferSource();
@@ -92,24 +119,29 @@ export function createAudioEngine() {
     windFilter.Q.value = 0.9;
 
     windGain = ctx.createGain();
-    windGain.gain.value = 0.015;
+    windGain.gain.value = 0.012;
 
     windSrc.connect(windFilter);
     windFilter.connect(windGain);
     windGain.connect(ctx.destination);
     windSrc.start();
 
-    // --- 3. KLASİK ARABA RADYOSU (AM/FM BANDPASS FİLTRELİ) ---
-    radioFilter = ctx.createBiquadFilter();
-    radioFilter.type = 'bandpass';
-    radioFilter.frequency.value = 1250;
-    radioFilter.Q.value = 0.65;
+    // --- 3. KLASİK ARABA RADYOSU (Sıcak, net ve güçlü hoparlör EQ) ---
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 110;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 3900;
 
     radioMasterGain = ctx.createGain();
-    radioMasterGain.gain.value = 0.22;
+    radioMasterGain.gain.value = 0.58;
 
-    radioFilter.connect(radioMasterGain);
+    hp.connect(lp);
+    lp.connect(radioMasterGain);
     radioMasterGain.connect(ctx.destination);
+    radioBus = hp;
 
     // Radyo statik katmanı
     const staticSrc = ctx.createBufferSource();
@@ -118,8 +150,8 @@ export function createAudioEngine() {
 
     const staticBand = ctx.createBiquadFilter();
     staticBand.type = 'bandpass';
-    staticBand.frequency.value = 2200;
-    staticBand.Q.value = 1.1;
+    staticBand.frequency.value = 2100;
+    staticBand.Q.value = 1.0;
 
     radioStaticGain = ctx.createGain();
     radioStaticGain.gain.value = 0.012;
@@ -128,79 +160,118 @@ export function createAudioEngine() {
     staticBand.connect(radioStaticGain);
     radioStaticGain.connect(ctx.destination);
     staticSrc.start();
-
-    // Prosedürel müzik sıralayıcısı (her 360ms bir adım)
-    seqInterval = setInterval(playRadioStep, 360);
   }
 
-  function playNote(freq, duration, type = 'triangle', volume = 0.22, detune = 0) {
-    if (!ctx || !radioFilter) return;
+  function playNote(freq, duration, type = 'triangle', volume = 0.25, detune = 0) {
+    if (!ctx || !radioBus || ctx.state !== 'running') return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
-    osc.detune.setValueAtTime(detune, now);
+    if (detune !== 0) osc.detune.setValueAtTime(detune, now);
 
     g.gain.setValueAtTime(0.001, now);
-    g.gain.exponentialRampToValueAtTime(volume, now + 0.03);
-    g.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+    g.gain.linearRampToValueAtTime(volume, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     osc.connect(g);
-    g.connect(radioFilter);
+    g.connect(radioBus);
     osc.start(now);
     osc.stop(now + duration + 0.04);
   }
 
+  function playKick(volume = 0.38) {
+    if (!ctx || !radioBus || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(125, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+    g.gain.setValueAtTime(volume, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(g);
+    g.connect(radioBus);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
+  function playSnare(volume = 0.18) {
+    if (!ctx || !radioBus || !noiseBuffer || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'highpass';
+    filt.frequency.value = 1200;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(volume, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(radioBus);
+    src.start(now);
+    src.stop(now + 0.14);
+  }
+
   function playRadioStep() {
-    if (!ctx || currentChannel === -1) return;
-    // Paranormal parazit çok yüksekse müzik kesilir
-    if (interferenceLevel > 0.7 && Math.random() < 0.6) return;
+    if (!ctx || currentChannel === -1 || ctx.state !== 'running') return;
+    if (interferenceLevel > 0.72 && Math.random() < 0.55) return;
 
     const s = stepIndex % 16;
     stepIndex++;
 
     if (currentChannel === 0) {
-      // 66.6 FM — MIDNIGHT BLUES (Karanlık A minör blues yürüyüşü)
-      const bassLine = [110, 0, 130.8, 146.8, 164.8, 0, 146.8, 130.8, 110, 0, 98, 110, 146.8, 0, 130.8, 98];
-      const f = bassLine[s];
-      if (f > 0) playNote(f, 0.34, 'sawtooth', 0.16);
-      if (s % 4 === 0) {
-        // Koyu org akoru
-        playNote(220, 1.1, 'triangle', 0.09);
-        playNote(261.6, 1.1, 'triangle', 0.08);
-        playNote(329.6, 1.1, 'triangle', 0.07);
+      // 66.6 FM — MIDNIGHT BLUES (Ritmik karanlık blues-rock)
+      if (s % 4 === 0) playKick(0.36);
+      if (s % 4 === 2) playSnare(0.16);
+
+      const bass = [110, 110, 130.8, 146.8, 164.8, 146.8, 130.8, 110, 98, 98, 110, 130.8, 146.8, 130.8, 110, 98];
+      playNote(bass[s], 0.28, 'sawtooth', 0.22);
+
+      // Blues gitar riffi
+      const lead = [0, 329.6, 0, 392.0, 440, 0, 392.0, 329.6, 0, 293.7, 0, 329.6, 392.0, 0, 329.6, 261.6];
+      if (lead[s] > 0) {
+        playNote(lead[s], 0.32, 'sawtooth', 0.14, -5);
       }
-      if (s === 6 || s === 14) {
-        // Blues gitar tınısı
-        playNote(440, 0.45, 'sawtooth', 0.07, -6);
+      if (s % 8 === 0) {
+        playNote(220, 1.1, 'triangle', 0.14);
+        playNote(261.6, 1.1, 'triangle', 0.11);
       }
     } else if (currentChannel === 1) {
-      // 88.9 FM — CATHEDRAL DRONE (Gotik kilise orgu & karanlık atmosfer)
+      // 88.9 FM — CATHEDRAL DRONE (Zengin gotik kilise orgu)
       if (s === 0) {
-        playNote(73.4, 2.8, 'sawtooth', 0.14); // D2
-        playNote(146.8, 2.8, 'triangle', 0.11); // D3
-        playNote(174.6, 2.6, 'sine', 0.09); // F3
+        playNote(73.4, 2.3, 'sawtooth', 0.22);  // D2
+        playNote(146.8, 2.3, 'triangle', 0.20); // D3
+        playNote(174.6, 2.2, 'triangle', 0.16); // F3
+        playNote(220.0, 2.2, 'sine', 0.14);     // A3
       } else if (s === 8) {
-        playNote(65.4, 2.8, 'sawtooth', 0.14); // C2
-        playNote(130.8, 2.8, 'triangle', 0.11);
-        playNote(164.8, 2.6, 'sine', 0.09);
+        playNote(65.4, 2.3, 'sawtooth', 0.22);  // C2
+        playNote(130.8, 2.3, 'triangle', 0.20); // C3
+        playNote(164.8, 2.2, 'triangle', 0.16); // E3
+        playNote(196.0, 2.2, 'sine', 0.14);     // G3
       }
-      if (s === 4 || s === 12) {
-        playNote(293.7, 1.4, 'sine', 0.06, 5);
+      const organMelody = [293.7, 0, 0, 349.2, 329.6, 0, 293.7, 0, 261.6, 0, 0, 329.6, 293.7, 0, 220.0, 0];
+      if (organMelody[s] > 0) {
+        playNote(organMelody[s], 0.72, 'triangle', 0.17, 4);
       }
     } else if (currentChannel === 2) {
-      // 101.3 FM — OUTLAW COUNTRY NOIR (Kovboy akustik/twang arpejleri)
-      const arp = [164.8, 246.9, 329.6, 293.7, 246.9, 196.0, 246.9, 0, 146.8, 220.0, 293.7, 261.6, 220.0, 164.8, 196.0, 0];
-      const f = arp[s];
-      if (f > 0) playNote(f, 0.55, 'triangle', 0.14, (Math.random() - 0.5) * 8);
-      if (s === 0 || s === 8) {
-        playNote(f / 2, 0.9, 'sine', 0.18);
-      }
+      // 101.3 FM — OUTLAW COUNTRY NOIR (Western gitar arpeji + kovboy ritmi)
+      if (s % 4 === 0) playKick(0.28);
+      if (s % 4 === 2) playSnare(0.12);
+
+      const arp = [164.8, 246.9, 329.6, 293.7, 246.9, 196.0, 246.9, 329.6, 146.8, 220.0, 293.7, 261.6, 220.0, 164.8, 196.0, 246.9];
+      playNote(arp[s], 0.38, 'triangle', 0.24, (Math.random() - 0.5) * 6);
+      if (s === 0 || s === 4) playNote(82.4, 0.7, 'sine', 0.26);
+      if (s === 8 || s === 12) playNote(73.4, 0.7, 'sine', 0.26);
     } else if (currentChannel === 3) {
-      // 108.0 FM — ÖLÜ FREKANS (Statik + tekinsiz mors / hayalet tonları)
-      if (Math.random() < 0.24) {
-        playNote(580 + Math.random() * 420, 0.18, 'sine', 0.06);
+      // 108.0 FM — ÖLÜ FREKANS (Statik + tekinsiz mors ve hayalet sinyalleri)
+      if (Math.random() < 0.35) {
+        playNote(520 + Math.random() * 520, 0.16, 'sine', 0.14);
+      }
+      if (s === 0 || s === 9) {
+        playNote(92, 0.9, 'sawtooth', 0.11);
       }
     }
   }
@@ -208,17 +279,22 @@ export function createAudioEngine() {
   function setRadioChannel(ch) {
     currentChannel = ch;
     if (!ctx) return;
+    ensureRunning();
 
-    // Kanal geçişinde kısa statik çıtırtısı
     const now = ctx.currentTime;
     radioStaticGain.gain.cancelScheduledValues(now);
-    radioStaticGain.gain.setValueAtTime(0.11, now);
+    radioStaticGain.gain.setValueAtTime(0.14, now);
     radioStaticGain.gain.exponentialRampToValueAtTime(
-      ch === -1 ? 0.0001 : ch === 3 ? 0.065 : 0.012,
-      now + 0.28
+      ch === -1 ? 0.0001 : ch === 3 ? 0.085 : 0.014,
+      now + 0.24
     );
 
-    radioMasterGain.gain.setTargetAtTime(ch === -1 ? 0.0 : 0.22, now, 0.08);
+    radioMasterGain.gain.setTargetAtTime(ch === -1 ? 0.0 : 0.58, now, 0.06);
+    // Kanal seçildiği anda anında ilk notayı çalsın (gecikme hissi olmasın)
+    if (ch !== -1) {
+      seqAccum = 0;
+      playRadioStep();
+    }
   }
 
   function setRadioInterference(level, durationSec) {
@@ -228,16 +304,16 @@ export function createAudioEngine() {
 
   function triggerParanormalSound(kind) {
     if (!ctx) return;
+    ensureRunning();
     const now = ctx.currentTime;
 
     if (kind === 'bell') {
-      // Derin gotik kilise çanı
       [146.8, 293.6, 441.2, 622.2].forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = idx === 0 ? 'sine' : 'triangle';
         osc.frequency.setValueAtTime(freq, now);
-        g.gain.setValueAtTime(0.16 / (idx + 1), now);
+        g.gain.setValueAtTime(0.18 / (idx + 1), now);
         g.gain.exponentialRampToValueAtTime(0.0005, now + 4.2);
         osc.connect(g);
         g.connect(ctx.destination);
@@ -245,7 +321,6 @@ export function createAudioEngine() {
         osc.stop(now + 4.3);
       });
     } else if (kind === 'whisper') {
-      // Ürpertici filtrelenmiş rüzgar/fısıltı
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer;
       const filt = ctx.createBiquadFilter();
@@ -256,7 +331,7 @@ export function createAudioEngine() {
       filt.Q.value = 5.5;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.18, now + 0.6);
+      g.gain.linearRampToValueAtTime(0.2, now + 0.6);
       g.gain.exponentialRampToValueAtTime(0.0005, now + 2.5);
       src.connect(filt);
       filt.connect(g);
@@ -264,7 +339,6 @@ export function createAudioEngine() {
       src.start(now);
       src.stop(now + 2.6);
     } else if (kind === 'crows') {
-      // 3 ardışık kuzgun gaklaması
       for (let i = 0; i < 3; i++) {
         const t = now + i * 0.28 + Math.random() * 0.08;
         const osc = ctx.createOscillator();
@@ -272,7 +346,7 @@ export function createAudioEngine() {
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(760 + i * 50, t);
         osc.frequency.exponentialRampToValueAtTime(340, t + 0.2);
-        g.gain.setValueAtTime(0.09, t);
+        g.gain.setValueAtTime(0.11, t);
         g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
         osc.connect(g);
         g.connect(ctx.destination);
@@ -285,7 +359,7 @@ export function createAudioEngine() {
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(kind === 'screech' ? 680 : 190, now);
       osc.frequency.exponentialRampToValueAtTime(kind === 'screech' ? 120 : 65, now + 1.1);
-      g.gain.setValueAtTime(0.15, now);
+      g.gain.setValueAtTime(0.17, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
       osc.connect(g);
       g.connect(ctx.destination);
@@ -296,8 +370,8 @@ export function createAudioEngine() {
 
   function playHorn() {
     if (!ctx) return;
+    ensureRunning();
     const now = ctx.currentTime;
-    // Klasik 1967 Amerikan çift tonlu korna
     [320, 405].forEach((freq) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
@@ -306,7 +380,7 @@ export function createAudioEngine() {
       const filt = ctx.createBiquadFilter();
       filt.type = 'lowpass';
       filt.frequency.value = 1100;
-      g.gain.setValueAtTime(0.11, now);
+      g.gain.setValueAtTime(0.12, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
       osc.connect(filt);
       filt.connect(g);
@@ -316,59 +390,34 @@ export function createAudioEngine() {
     });
   }
 
-  function playPassByWhoosh() {
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    src.buffer = noiseBuffer;
-    const filt = ctx.createBiquadFilter();
-    filt.type = 'bandpass';
-    filt.frequency.setValueAtTime(700, now);
-    filt.frequency.exponentialRampToValueAtTime(160, now + 0.55);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.14, now + 0.14);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
-    src.connect(filt);
-    filt.connect(g);
-    g.connect(ctx.destination);
-    src.start(now);
-    src.stop(now + 0.6);
-  }
-
-  function playCrash() {
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    src.buffer = noiseBuffer;
-    const filt = ctx.createBiquadFilter();
-    filt.type = 'lowpass';
-    filt.frequency.setValueAtTime(1200, now);
-    filt.frequency.exponentialRampToValueAtTime(140, now + 0.65);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.32, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
-    src.connect(filt);
-    filt.connect(g);
-    g.connect(ctx.destination);
-    src.start(now);
-    src.stop(now + 0.72);
-  }
-
-  function update(dt, speedRatio) {
+  function update(dt, speedRatio, turboActive = false) {
     if (!ctx || !started) return;
     const now = ctx.currentTime;
 
-    // V8 Motor devri (speedRatio: 0..1)
-    const baseFreq = 34 + speedRatio * 74;
-    engineOsc1.frequency.setTargetAtTime(baseFreq, now, 0.08);
-    engineOsc2.frequency.setTargetAtTime(baseFreq * 1.98, now, 0.08);
-    engineFilter.frequency.setTargetAtTime(145 + speedRatio * 340, now, 0.1);
-    engineGain.gain.setTargetAtTime(0.075 + speedRatio * 0.07, now, 0.1);
+    // Frame-senkron radyo sıralayıcısı (her 0.28s bir adım — daha akıcı tempo!)
+    if (currentChannel !== -1 && ctx.state === 'running') {
+      seqAccum += dt;
+      if (seqAccum >= 0.28) {
+        seqAccum -= 0.28;
+        playRadioStep();
+      }
+    }
+
+    // V8 Motor devri + Turbo kükremesi
+    const turboBoostFreq = turboActive ? 28 : 0;
+    const baseFreq = 34 + speedRatio * 78 + turboBoostFreq;
+    engineOsc1.frequency.setTargetAtTime(baseFreq, now, 0.06);
+    engineOsc2.frequency.setTargetAtTime(baseFreq * 1.98, now, 0.06);
+    engineFilter.frequency.setTargetAtTime(140 + speedRatio * 320 + (turboActive ? 240 : 0), now, 0.08);
+    engineGain.gain.setTargetAtTime(0.048 + speedRatio * 0.045 + (turboActive ? 0.045 : 0), now, 0.08);
+
+    // Turbo supercharger ıslığı
+    turboOsc.frequency.setTargetAtTime(340 + speedRatio * 480 + (turboActive ? 260 : 0), now, 0.08);
+    turboGain.gain.setTargetAtTime(turboActive ? 0.065 : 0.0001, now, 0.08);
 
     // Rüzgar sesi
-    windGain.gain.setTargetAtTime(0.01 + speedRatio * 0.065, now, 0.12);
-    windFilter.frequency.setTargetAtTime(240 + speedRatio * 680, now, 0.12);
+    windGain.gain.setTargetAtTime(0.008 + speedRatio * 0.05 + (turboActive ? 0.04 : 0), now, 0.1);
+    windFilter.frequency.setTargetAtTime(240 + speedRatio * 680 + (turboActive ? 450 : 0), now, 0.1);
 
     // Radyo parazit zamanlayıcısı
     if (interferenceTimer > 0) {
@@ -379,8 +428,8 @@ export function createAudioEngine() {
     }
 
     if (currentChannel !== -1) {
-      const baseStatic = currentChannel === 3 ? 0.06 : 0.01;
-      const targetStatic = baseStatic + interferenceLevel * 0.11;
+      const baseStatic = currentChannel === 3 ? 0.08 : 0.012;
+      const targetStatic = baseStatic + interferenceLevel * 0.12;
       radioStaticGain.gain.setTargetAtTime(targetStatic, now, 0.1);
     }
   }
@@ -392,8 +441,6 @@ export function createAudioEngine() {
     setRadioInterference,
     triggerParanormalSound,
     playHorn,
-    playPassByWhoosh,
-    playCrash,
     getCurrentChannel: () => currentChannel,
     isInterfered: () => interferenceLevel > 0.25,
   };
