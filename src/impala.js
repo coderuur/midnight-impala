@@ -330,50 +330,51 @@ export function createImpala(onLoaded, onProgress) {
   const leftHand = createGhostRiderFpsArm(-1);
   leftHandRig.add(leftHand);
 
-  // --- SOL ELDE NET GÖRÜNEN YANAN SİGARA ---
+  // --- SOL ELDE NET GÖRÜNEN YANAN SİGARA (İŞARET & ORTA PARMAK ARASINDA DOĞAL TUTUŞ!) ---
   const cigGroup = new THREE.Group();
-  // İşaret & orta parmak arasından yukarı-içe doğru belirgin açıyla çıkar!
-  cigGroup.position.set(0.026, 0.056, -0.024);
-  cigGroup.rotation.set(0.32, 0.18, -0.22);
+  // İşaret (i=1) ve orta parmak (i=2) arasında V-tutuşu: filtre elin içine/ağza doğru, kor dışa-yukarı!
+  cigGroup.position.set(0.008, 0.044, -0.022);
+  cigGroup.rotation.set(0.18, -0.35, 0.42);
 
   const cigFilterTex = texLoader.load('./models/cig/filter.jpg');
   cigFilterTex.colorSpace = THREE.SRGBColorSpace;
   const cigFilter = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0068, 0.0068, 0.032, 10),
+    new THREE.CylinderGeometry(0.0058, 0.0058, 0.030, 10),
     new THREE.MeshLambertMaterial({ map: cigFilterTex, color: 0xd9964c })
   );
   cigFilter.rotation.z = Math.PI / 2;
+  cigFilter.position.x = -0.020; // Filtre ucu içe/ağza bakar
   cigGroup.add(cigFilter);
 
   const cigPaper = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0068, 0.0068, 0.072, 10),
+    new THREE.CylinderGeometry(0.0058, 0.0058, 0.068, 10),
     new THREE.MeshLambertMaterial({ color: 0xf4efe6 })
   );
   cigPaper.rotation.z = Math.PI / 2;
-  cigPaper.position.x = 0.052;
+  cigPaper.position.x = 0.029;
   cigGroup.add(cigPaper);
 
-  // Kül ucu + parlayan ateş kırmızısı kor
   const cigAsh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0066, 0.0068, 0.012, 8),
+    new THREE.CylinderGeometry(0.0056, 0.0058, 0.011, 8),
     new THREE.MeshLambertMaterial({ color: 0x45454a })
   );
   cigAsh.rotation.z = Math.PI / 2;
-  cigAsh.position.x = 0.092;
+  cigAsh.position.x = 0.068;
   cigGroup.add(cigAsh);
 
   const cigEmberMat = new THREE.MeshBasicMaterial({ color: 0xff5a14 });
-  const cigEmber = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 8), cigEmberMat);
-  cigEmber.position.x = 0.098;
+  const cigEmber = new THREE.Mesh(new THREE.SphereGeometry(0.0078, 8, 8), cigEmberMat);
+  cigEmber.position.x = 0.074;
   cigGroup.add(cigEmber);
 
   const cigLight = { intensity: 0.4 };
   leftHand.add(cigGroup);
 
-  // --- SOL ELDEKİ GERÇEK WHITE HORSE VİSKİ ŞİŞESİ (13.6 CM) + YAN KOLTUKTA (18.4 CM) ---
+  // --- SOL ELDEKİ GERÇEK WHITE HORSE VİSKİ ŞİŞESİ (AVUÇ İÇİNDE DOĞAL KAVRAYIŞ!) ---
   const bottleGroup = new THREE.Group();
-  bottleGroup.position.set(0.012, 0.022, -0.025);
-  bottleGroup.rotation.set(0.18, 0, 0.10);
+  // Şişe parmakların tam avuç içinde dik durur (ağzı +Y yukarı, dibi -Y aşağı)
+  bottleGroup.position.set(0.004, 0.026, -0.044);
+  bottleGroup.rotation.set(0.08, 0.35, -0.06);
   bottleGroup.visible = false;
   leftHand.add(bottleGroup);
 
@@ -548,15 +549,15 @@ export function createImpala(onLoaded, onProgress) {
   }
 
   // =========================================================================
-  // 4. GERÇEK 3D GHOST RIDER SÜRÜCÜ (TAM SÜRÜCÜ KOLTUĞUNDA + ŞAPKA & ALEV KAFADA!)
+  // 4. GERÇEK 3D GHOST RIDER SÜRÜCÜ (NODE-VERIFIED SKİNNED HİZALAMA: TAM KOLTUKTA!)
   // =========================================================================
   const driverGroup = new THREE.Group();
-  driverGroup.position.set(-0.36, 0.62, 0.20);
+  driverGroup.position.set(-0.36, 0.56, 0.16);
   bodyGroup.add(driverGroup);
 
-  // Kafa aksesuar grubu (Siyah Kovboy Şapkası + GPU Alev Tacı) — Head kemiğine tam hizalanır!
+  // Kafa aksesuar grubu (Siyah Kovboy Şapkası + GPU Alev Tacı) — Tam kurukafa merkezinde (0, 0.50, 0)!
   const skullGroup = new THREE.Group();
-  skullGroup.position.set(0, 0.478, 0.048);
+  skullGroup.position.set(0, 0.50, 0.0);
   driverGroup.add(skullGroup);
 
   const skullFlameShaderMat = createFlameShaderMaterial({
@@ -661,46 +662,38 @@ export function createImpala(onLoaded, onProgress) {
           }
         });
 
-        // Doğrulanmış sürüş pozu (oturur bacaklar + direksiyona uzanan kollar)
-        rotateBoneWorld(fbx, bones.LeftUpLeg, new THREE.Vector3(1, 0, 0), -1.45);
-        rotateBoneWorld(fbx, bones.RightUpLeg, new THREE.Vector3(1, 0, 0), -1.45);
-        rotateBoneWorld(fbx, bones.LeftLeg, new THREE.Vector3(1, 0, 0), 1.35);
-        rotateBoneWorld(fbx, bones.RightLeg, new THREE.Vector3(1, 0, 0), 1.35);
-
-        rotateBoneWorld(fbx, bones.LeftArm, new THREE.Vector3(0, 1, 0), -1.15);
-        rotateBoneWorld(fbx, bones.LeftArm, new THREE.Vector3(0, 0, 1), -0.35);
-        rotateBoneWorld(fbx, bones.LeftForeArm, new THREE.Vector3(0, 1, 0), -0.25);
-
-        rotateBoneWorld(fbx, bones.RightArm, new THREE.Vector3(0, 1, 0), 1.15);
-        rotateBoneWorld(fbx, bones.RightArm, new THREE.Vector3(0, 0, 1), 0.35);
-        rotateBoneWorld(fbx, bones.RightForeArm, new THREE.Vector3(0, 1, 0), 0.25);
-
         ghostHeadBone = bones.Head || null;
 
-        // MATEMATİKSEL TAM HİZALAMA: Hips kemiğini driverGroup'un tam (0,0,0) noktasına oturt!
+        // NODE-VERIFIED %100 KESİN HİZALAMA:
+        // Ghost Rider'ın REST skinned mesh'i +X'e bakıyor, omuzları Z ekseninde (-0.63..-0.04),
+        // kurukafası [-0.0034, 0.6812, -0.3404].
+        // rotation.y = +PI/2 ile yüz TAM -Z (yola doğru) bakar!
+        const GR_SCALE = 1.85;
         const grWrap = new THREE.Group();
-        grWrap.rotation.y = Math.PI;
-        grWrap.scale.setScalar(1.92);
+        grWrap.rotation.y = Math.PI / 2;
+        grWrap.scale.setScalar(GR_SCALE);
+        grWrap.position.set(0.3404 * GR_SCALE, 0.50 - 0.6812 * GR_SCALE, -0.0034 * GR_SCALE);
         grWrap.add(fbx);
         driverGroup.add(grWrap);
 
-        driverGroup.updateMatrixWorld(true);
-        if (bones.Hips) {
-          const hipsWorld = new THREE.Vector3();
-          bones.Hips.getWorldPosition(hipsWorld);
-          const driverOriginWorld = new THREE.Vector3();
-          driverGroup.getWorldPosition(driverOriginWorld);
-          const delta = driverOriginWorld.sub(hipsWorld);
-          grWrap.position.add(delta);
-          driverGroup.updateMatrixWorld(true);
-        }
+        // Kemikleri doğrudan driverGroup (+Y yukarı, -Z ileri, -X sol, +X sağ) uzayında bük!
+        // Böylece ne sol kapıdan dışarı kol sarkar ne kaputtan bacak çıkar!
+        rotateBoneWorld(driverGroup, bones.LeftUpLeg, new THREE.Vector3(1, 0, 0), 1.42);
+        rotateBoneWorld(driverGroup, bones.RightUpLeg, new THREE.Vector3(1, 0, 0), 1.42);
+        rotateBoneWorld(driverGroup, bones.LeftLeg, new THREE.Vector3(1, 0, 0), -1.55);
+        rotateBoneWorld(driverGroup, bones.RightLeg, new THREE.Vector3(1, 0, 0), -1.55);
 
-        // Kovboy şapkasını ve GPU alev tacını tam Head kemiğinin gerçek konumuna koy!
-        if (bones.Head) {
-          const headWorld = new THREE.Vector3();
-          bones.Head.getWorldPosition(headWorld);
-          skullGroup.position.copy(driverGroup.worldToLocal(headWorld));
-        }
+        // Kolları öne (-Z direksiyona) ve aşağı-içe getir (kapıların tam içinde!)
+        rotateBoneWorld(driverGroup, bones.LeftArm, new THREE.Vector3(0, 1, 0), -1.15);
+        rotateBoneWorld(driverGroup, bones.LeftArm, new THREE.Vector3(0, 0, 1), 0.52);
+        rotateBoneWorld(driverGroup, bones.LeftForeArm, new THREE.Vector3(0, 1, 0), -0.32);
+
+        rotateBoneWorld(driverGroup, bones.RightArm, new THREE.Vector3(0, 1, 0), 1.15);
+        rotateBoneWorld(driverGroup, bones.RightArm, new THREE.Vector3(0, 0, 1), -0.52);
+        rotateBoneWorld(driverGroup, bones.RightForeArm, new THREE.Vector3(0, 1, 0), 0.32);
+
+        // Kovboy şapkası ve alev tacı tam kurukafa merkezinde (0, 0.50, 0) kilitli!
+        skullGroup.position.set(0, 0.50, 0.0);
 
         markOneLoaded();
       },

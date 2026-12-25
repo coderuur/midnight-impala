@@ -60,9 +60,8 @@ html, body, #app {
   pointer-events: none;
   z-index: 5;
   opacity: 0;
-  backdrop-filter: blur(2.5px);
-  background: radial-gradient(circle at center, transparent 35%, rgba(160, 90, 28, 0.25) 100%);
-  transition: opacity 0.5s ease;
+  background: radial-gradient(circle at center, transparent 32%, rgba(195, 108, 28, 0.32) 78%, rgba(120, 42, 14, 0.55) 100%);
+  transition: opacity 0.25s ease;
 }
 
 /* Start Screen */

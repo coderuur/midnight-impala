@@ -350,11 +350,21 @@ window.addEventListener('resize', () => {
 // SOL EL KONUM & ANİMASYON GÜNCELLEME (SIFIR PER-FRAME ALLOCATION)
 // =========================================================================
 const restLocalPos = new THREE.Vector3();
-const smokeTargetPos = new THREE.Vector3(-0.37, 0.96, -0.02);
-const drinkTargetPos = new THREE.Vector3(-0.39, 0.92, -0.08);
+// Sigara için ağza yakın doğal çekiş pozisyonu (kamera: -0.36, 1.06, 0.24)
+const smokeHoldPos = new THREE.Vector3(-0.42, 0.96, -0.02);
+const smokeMouthPos = new THREE.Vector3(-0.37, 0.99, 0.07);
+// Viski şişesi için: önce koltuktan alış -> kameranın sol-önünde dik kaldırış -> ağza doğru eğerek yudum!
+const drinkGrabPos = new THREE.Vector3(-0.22, 0.72, -0.06);
+const drinkRaisePos = new THREE.Vector3(-0.43, 0.91, -0.06);
+const drinkSipPos = new THREE.Vector3(-0.37, 0.96, 0.04);
 const tempTipPos = new THREE.Vector3();
-const tempExhalePos = new THREE.Vector3(-0.36, 0.99, -0.02);
+const tempExhalePos = new THREE.Vector3(-0.36, 0.98, 0.00);
 const chaseCamTarget = new THREE.Vector3();
+
+function smoothstep01(x) {
+  const c = THREE.MathUtils.clamp(x, 0, 1);
+  return c * c * (3 - 2 * c);
+}
 
 function updateLeftHandAndSmoke(dt) {
   const wheelRot = impala.steeringWheelGroup.rotation.z;
@@ -375,40 +385,57 @@ function updateLeftHandAndSmoke(dt) {
   if (handAction === 'idle') {
     impala.leftHandRig.position.copy(restLocalPos);
     impala.leftHandRig.rotation.set(tilt, 0, wheelRot - 0.45);
-    impala.cigEmberMat.color.setHex(0xff5212);
-    impala.cigLight.intensity = 0.4;
+    impala.cigEmberMat.color.setHex(0xff5a14);
 
     idleSmokeTimer += dt;
-    if (idleSmokeTimer > 0.36) {
+    if (idleSmokeTimer > 0.34) {
       idleSmokeTimer = 0;
-      tempTipPos.set(restLocalPos.x + 0.05, restLocalPos.y + 0.055, restLocalPos.z - 0.04);
+      tempTipPos.set(restLocalPos.x + 0.055, restLocalPos.y + 0.068, restLocalPos.z - 0.02);
       impala.spawnSmokePuff(tempTipPos, 1, false);
     }
   } else if (handAction === 'smoke') {
     handActionTime += dt;
-    const total = 1.9;
+    const total = 2.25;
     const t = Math.min(1, handActionTime / total);
 
-    let blend = 0;
-    if (t < 0.35) blend = t / 0.35;
-    else if (t < 0.65) blend = 1;
-    else blend = 1 - (t - 0.65) / 0.35;
-    const smooth = blend * blend * (3 - 2 * blend);
+    // 3 Aşamalı Gerçekçi Sigara Tutma & Çekme Animasyonu:
+    // 0.00..0.28: Direksiyondan kalkıp bileği yüze çevir (smokeHoldPos -> smokeMouthPos)
+    // 0.28..0.60: Ağza götür & derin nefes çek (kor alevlenir!)
+    // 0.60..1.00: Direksiyona geri inerken ön cama yoğun duman bulutu üfle!
+    if (t < 0.28) {
+      const k = smoothstep01(t / 0.28);
+      impala.leftHandRig.position.lerpVectors(restLocalPos, smokeHoldPos, k);
+      impala.leftHandRig.rotation.set(
+        THREE.MathUtils.lerp(tilt, 0.25, k),
+        THREE.MathUtils.lerp(0, 0.72, k),
+        THREE.MathUtils.lerp(wheelRot - 0.45, -0.35, k)
+      );
+    } else if (t < 0.60) {
+      const k = smoothstep01((t - 0.28) / 0.16);
+      const back = t > 0.48 ? smoothstep01((t - 0.48) / 0.12) : 0;
+      const pull = k * (1 - back * 0.35);
+      impala.leftHandRig.position.lerpVectors(smokeHoldPos, smokeMouthPos, pull);
+      impala.leftHandRig.rotation.set(
+        THREE.MathUtils.lerp(0.25, 0.42, pull),
+        THREE.MathUtils.lerp(0.72, 1.05, pull),
+        THREE.MathUtils.lerp(-0.35, -0.18, pull)
+      );
+    } else {
+      const k = smoothstep01((t - 0.60) / 0.40);
+      impala.leftHandRig.position.lerpVectors(smokeHoldPos, restLocalPos, k);
+      impala.leftHandRig.rotation.set(
+        THREE.MathUtils.lerp(0.25, tilt, k),
+        THREE.MathUtils.lerp(0.72, 0, k),
+        THREE.MathUtils.lerp(-0.35, wheelRot - 0.45, k)
+      );
+    }
 
-    impala.leftHandRig.position.lerpVectors(restLocalPos, smokeTargetPos, smooth);
-    impala.leftHandRig.rotation.set(
-      THREE.MathUtils.lerp(tilt, 0.40, smooth),
-      THREE.MathUtils.lerp(0, 0.48, smooth),
-      THREE.MathUtils.lerp(wheelRot - 0.45, -0.15, smooth)
-    );
+    const inhaling = t >= 0.26 && t <= 0.60;
+    impala.cigEmberMat.color.setHex(inhaling ? 0xffc238 : 0xff5a14);
 
-    const inhaling = t >= 0.3 && t <= 0.65;
-    impala.cigEmberMat.color.setHex(inhaling ? 0xffb030 : 0xff5212);
-    impala.cigLight.intensity = inhaling ? 1.5 : 0.4;
-
-    if (!smokeExhaled && t >= 0.65) {
+    if (!smokeExhaled && t >= 0.62) {
       smokeExhaled = true;
-      impala.spawnSmokePuff(tempExhalePos, 8, true);
+      impala.spawnSmokePuff(tempExhalePos, 11, true);
     }
 
     if (t >= 1) {
@@ -417,27 +444,69 @@ function updateLeftHandAndSmoke(dt) {
     }
   } else if (handAction === 'drink') {
     handActionTime += dt;
-    const total = 2.15;
+    const total = 2.75;
     const t = Math.min(1, handActionTime / total);
 
-    let blend = 0;
-    if (t < 0.30) blend = t / 0.30;
-    else if (t < 0.72) blend = 1;
-    else blend = 1 - (t - 0.72) / 0.28;
-    const smooth = blend * blend * (3 - 2 * blend);
+    // 4 Aşamalı Gerçekçi White Horse Viski Şişesi Tutma & Yudumlama Animasyonu:
+    // 0.00..0.16: El koltuğa uzanır, şişeyi kavrar
+    // 0.16..0.38: Şişeyi dik tutup ekranın sol-önüne kaldırır (etiket net görünür!)
+    // 0.38..0.72: Ağza yaklaştırıp bileği doğal şekilde geriye eğerek yudum alır!
+    // 0.72..1.00: Şişeyi aşağı indirip koltuğa bırakır ve direksiyona döner!
+    if (t < 0.16) {
+      const k = smoothstep01(t / 0.16);
+      impala.leftHandRig.position.lerpVectors(restLocalPos, drinkGrabPos, k);
+      impala.leftHandRig.rotation.set(
+        THREE.MathUtils.lerp(tilt, -0.15, k),
+        THREE.MathUtils.lerp(0, -0.35, k),
+        THREE.MathUtils.lerp(wheelRot - 0.45, -0.15, k)
+      );
+      impala.bottleGroup.visible = t > 0.10;
+      impala.setSeatBottleVisible(t <= 0.10);
+    } else if (t < 0.38) {
+      const k = smoothstep01((t - 0.16) / 0.22);
+      impala.bottleGroup.visible = true;
+      impala.setSeatBottleVisible(false);
+      impala.leftHandRig.position.lerpVectors(drinkGrabPos, drinkRaisePos, k);
+      impala.leftHandRig.rotation.set(
+        THREE.MathUtils.lerp(-0.15, 0.08, k),
+        THREE.MathUtils.lerp(-0.35, 0.22, k),
+        THREE.MathUtils.lerp(-0.15, -0.08, k)
+      );
+    } else if (t < 0.72) {
+      // Şişeyi ağza yaklaştır ve tabanını yukarı kaldırarak yudumla!
+      const sipArc = Math.sin(((t - 0.38) / 0.34) * Math.PI);
+      impala.leftHandRig.position.lerpVectors(drinkRaisePos, drinkSipPos, sipArc);
+      impala.leftHandRig.rotation.set(
+        0.08 - sipArc * 0.92, // Şişe ağzı yüze doğru eğilir, dibi yukarı kalkar!
+        0.22 + sipArc * 0.18,
+        -0.08 - sipArc * 0.15
+      );
+    } else if (t < 0.88) {
+      const k = smoothstep01((t - 0.72) / 0.16);
+      impala.leftHandRig.position.lerpVectors(drinkRaisePos, drinkGrabPos, k);
+      impala.leftHandRig.rotation.set(
+        THREE.MathUtils.lerp(0.08, -0.15, k),
+        THREE.MathUtils.lerp(0.22, -0.35, k),
+        THREE.MathUtils.lerp(-0.08, -0.15, k)
+      );
+    } else {
+      const k = smoothstep01((t - 0.88) / 0.12);
+      impala.bottleGroup.visible = false;
+      impala.setSeatBottleVisible(true);
+      impala.cigGroup.visible = true;
+      impala.leftHandRig.position.lerpVectors(drinkGrabPos, restLocalPos, k);
+      impala.leftHandRig.rotation.set(
+        THREE.MathUtils.lerp(-0.15, tilt, k),
+        THREE.MathUtils.lerp(-0.35, 0, k),
+        THREE.MathUtils.lerp(-0.15, wheelRot - 0.45, k)
+      );
+    }
 
-    impala.leftHandRig.position.lerpVectors(restLocalPos, drinkTargetPos, smooth);
-    const tiltDrink = t >= 0.30 && t <= 0.72 ? Math.sin(((t - 0.30) / 0.42) * Math.PI) * 0.95 : 0;
-    impala.leftHandRig.rotation.set(
-      THREE.MathUtils.lerp(tilt, 0.35, smooth) + tiltDrink,
-      THREE.MathUtils.lerp(0, 0.28, smooth),
-      THREE.MathUtils.lerp(wheelRot - 0.45, -0.25, smooth)
-    );
-
-    if (!drinkGulped && t >= 0.35) {
+    if (!drinkGulped && t >= 0.45) {
       drinkGulped = true;
       audio.playDrinkGulp();
-      drunkLevel = Math.min(1, drunkLevel + 0.32);
+      // İlk yudumdan itibaren hissedilen alkollülük seviyesi!
+      drunkLevel = Math.min(1, drunkLevel + 0.42);
     }
 
     if (t >= 1) {
@@ -482,8 +551,8 @@ function animate() {
   }
 
   // --- 1. ARCADE CAR PHYSICS STEP ---
-  const drunkSway = drunkLevel > 0.15 ? Math.sin(elapsed * 1.9) * drunkLevel * 0.45 : 0;
-  drunkLevel = Math.max(0, drunkLevel - dt * 0.025);
+  const drunkSway = drunkLevel > 0.05 ? Math.sin(elapsed * 1.65) * drunkLevel * 0.62 : 0;
+  drunkLevel = Math.max(0, drunkLevel - dt * 0.022);
 
   const phys = physics.step(
     dt,
@@ -572,8 +641,9 @@ function animate() {
     isInterior: cameraMode === 0,
   });
 
-  // --- 6. KAMERA (GERÇEK 1967 IMPALA GLB ÖLÇÜLERİNE HİZALI!) ---
-  const targetFov = phys.turboActive ? 83 : 64 + Math.min(1, phys.speedMps / 50) * 5;
+  // --- 6. KAMERA, DİNAMİK FOV & SIFIR-FPS-KAYIPLI ALKOLLÜLÜK EFEKTİ ---
+  const drunkFovWave = drunkLevel > 0.04 ? Math.sin(elapsed * 1.3) * drunkLevel * 3.2 : 0;
+  const targetFov = (phys.turboActive ? 83 : 64 + Math.min(1, phys.speedMps / 50) * 5) + drunkFovWave;
   if (Math.abs(camera.fov - targetFov) > 0.05) {
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
     camera.updateProjectionMatrix();
@@ -593,23 +663,22 @@ function animate() {
   const totalShake = shakeIntensity + turboShake + driftShake;
   const shakeX = (Math.random() - 0.5) * totalShake;
   const shakeY = (Math.random() - 0.5) * totalShake;
-  const drunkRoll = drunkLevel > 0.15 ? Math.sin(elapsed * 1.4) * drunkLevel * 0.045 : 0;
+  const drunkRoll = drunkLevel > 0.04 ? Math.sin(elapsed * 1.35) * drunkLevel * 0.068 : 0;
+  const drunkBobY = drunkLevel > 0.04 ? Math.cos(elapsed * 2.0) * drunkLevel * 0.016 : 0;
 
   camera.up.set(0, 1, 0);
 
   if (cameraMode === 0) {
-    // 1. ŞAHIS FPS KOKPİT — Direksiyon, Ghost Rider kolları, sol elde yanan sigara ve göğüste sigara paketi net kadrajda!
     impala.driverGroup.visible = false;
     impala.setCockpitHandsVisible(true);
     camera.position.set(
       phys.x - 0.36 + shakeX * 0.35,
-      1.06 + vib + shakeY * 0.35,
+      1.06 + vib + drunkBobY + shakeY * 0.35,
       0.24
     );
     camera.lookAt(phys.x - 0.36 - phys.steerAngle * 0.48, 0.84 + phys.pitch * 3.5, -14);
     camera.rotation.z += drunkRoll + phys.roll * 0.32;
   } else if (cameraMode === 1) {
-    // 3. ŞAHIS DIŞ TAKİP — Kamera geçişinde anında snap (arabanın içinden geçmez!), 4 kol yok!
     impala.driverGroup.visible = true;
     impala.setCockpitHandsVisible(false);
     const zPull = phys.turboActive ? 7.2 : 6.4;
@@ -620,15 +689,14 @@ function animate() {
       camera.position.lerp(chaseCamTarget, Math.min(1, dt * 8));
     }
     camera.lookAt(phys.x, 0.95, -14);
+    camera.rotation.z += drunkRoll * 0.55;
   } else if (cameraMode === 2) {
-    // KAPUT KAMERASI — Siyah 1967 Impala kaputunun hemen üstünden ileriye temiz bakış
     impala.driverGroup.visible = false;
     impala.setCockpitHandsVisible(false);
     camera.position.set(phys.x + shakeX * 0.4, 1.38 + vib + shakeY * 0.4, -0.55);
     camera.lookAt(phys.x - phys.steerAngle * 0.6, 0.95 + phys.pitch * 4, -28);
-    camera.rotation.z += phys.roll * 0.25;
+    camera.rotation.z += phys.roll * 0.25 + drunkRoll * 0.6;
   } else {
-    // SİNEMATİK ÖN/YAN — Yol sınırlarına kelepçelenmiş, far hüzmelerinin dışında Ghost Rider bakışı
     impala.driverGroup.visible = true;
     impala.setCockpitHandsVisible(false);
     const cineX = THREE.MathUtils.clamp(phys.x - 1.75, -4.3, 4.3);
@@ -666,7 +734,21 @@ function animate() {
   }
   speedCluster.classList.toggle('boosting', phys.turboActive);
   turboOverlay.style.opacity = phys.turboActive ? '0.85' : '0';
-  drunkOverlay.style.opacity = drunkLevel > 0.12 ? String((drunkLevel - 0.12) * 0.72) : '0';
+
+  // Hafif alkollülük görsel efekti (0 FPS maliyetli GPU CSS blur + sıcak amber kenar vinyeti + nefes alma)
+  if (drunkLevel > 0.04) {
+    const pulse = 0.85 + Math.sin(elapsed * 2.1) * 0.15;
+    drunkOverlay.style.opacity = String(Math.min(0.92, drunkLevel * 0.95 * pulse));
+    const blurPx = (drunkLevel * 1.75 * pulse).toFixed(2);
+    const sat = (1 + drunkLevel * 0.35).toFixed(2);
+    canvas.style.filter = `blur(${blurPx}px) saturate(${sat})`;
+    const labelText = drunkLevel > 0.65 ? ' SARHOŞ' : ' ÇAKIRKEYİF';
+    if (btnDrink.lastChild) btnDrink.lastChild.textContent = labelText;
+  } else if (canvas.style.filter) {
+    drunkOverlay.style.opacity = '0';
+    canvas.style.filter = '';
+    if (btnDrink.lastChild) btnDrink.lastChild.textContent = ' VİSKİ';
+  }
 
   if (audio.getCurrentChannel() !== -1) {
     if (audio.isInterfered()) {
