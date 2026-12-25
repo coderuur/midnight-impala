@@ -5,20 +5,21 @@ import { RADIO_STATIONS } from './audio.js';
 const HEADLIGHT_LABELS = ['Kapalı', 'Kısa', 'Uzun'];
 
 /**
- * MIDNIGHT IMPALA '67 — Modüler, Read-Only, Yüksek Performanslı 1967 Analog HUD
- * - Sağ Alt: İki adet svg-gauge kadranı (Hız 0-280 KM/H + Devir 0-8 x1000 RPM)
- *            + Retro Vites (R, N, 1-4) + Hellfire Turbo Barı
- * - Sol Alt: Klasik Delco Radyo + Minimal Durum Çubuğu (Kontak E, Far H, Kamera C) + Sigara/Viski
+ * MIDNIGHT IMPALA '67 — Modüler, Read-Only, Tam Saydam 1967 Impala SS HUD
+ * - Sağ Alt: 1967 Chevrolet Impala SS ikiz krom kadranlar (Hız 0-280 + RPM) + Vites + Hellfire Turbo
+ * - En Sol Alt: Arka plansız, ufak kısayol satırları
+ * - Üst Orta: Korkunç paranormal olay pop-up'ı (.scary / .cold)
  * - Saf CSS dinamik efektler: Paranormal Glitch, Kokpit Opaklığı (0.35), Alkol Salınımı
  */
-export function createHud(callbacks = {}) {
+export function createHud() {
   const hudRoot = document.getElementById('hud');
   const distanceVal = document.getElementById('distance-val');
   const fpsVal = document.getElementById('fps-val');
   const eventBanner = document.getElementById('event-banner');
   const eventText = document.getElementById('event-text');
+  const radioTooltip = document.getElementById('radio-tooltip');
 
-  // Sağ Alt: Analog Kadranlar & Turbo
+  // Sağ Alt: 1967 Impala SS Analog Kadranlar & Turbo
   const gaugePanel = document.getElementById('gauge-cluster-panel');
   const speedGaugeEl = document.getElementById('gauge-speed');
   const rpmGaugeEl = document.getElementById('gauge-rpm');
@@ -30,22 +31,15 @@ export function createHud(callbacks = {}) {
   const turboFill = document.getElementById('turbo-fill');
   const turboPct = document.getElementById('turbo-pct');
 
-  // Sol Alt: Durum Çubuğu + Delco Radyo + Aksiyonlar
-  const statusEngine = document.getElementById('status-engine');
-  const statusEngineVal = document.getElementById('status-engine-val');
-  const statusHeadlight = document.getElementById('status-headlight');
-  const statusHeadlightVal = document.getElementById('status-headlight-val');
-  const statusCameraVal = document.getElementById('status-camera-val');
+  // En Sol Alt: Ufak Saydam Kısayol Etiketleri
+  const scCamera = document.getElementById('sc-camera');
+  const scHeadlight = document.getElementById('sc-headlight');
+  const scEngine = document.getElementById('sc-engine');
+  const scCig = document.getElementById('sc-cig');
+  const scDrink = document.getElementById('sc-drink');
+  const scRadio = document.getElementById('sc-radio');
 
-  const dialNeedle = document.getElementById('dial-needle');
-  const radioStationName = document.getElementById('radio-station-name');
-  const radioSignal = document.getElementById('radio-signal');
-  const eqBars = document.getElementById('eq-bars');
-  const radioBtns = document.querySelectorAll('.radio-btn');
-  const btnSmoke = document.getElementById('btn-smoke');
-  const btnDrink = document.getElementById('btn-drink');
-
-  // --- SVG-GAUGE KADRANLARI (1967 Klasik Amerikan 270° Yay) ---
+  // --- SVG-GAUGE KADRANLARI (1967 Impala SS 270° Yay) ---
   const speedGauge = Gauge(speedGaugeEl, {
     min: 0,
     max: 280,
@@ -58,7 +52,7 @@ export function createHud(callbacks = {}) {
 
   const rpmGauge = Gauge(rpmGaugeEl, {
     min: 0,
-    max: 80, // 0..80 => 0.0 .. 8.0 x1000 RPM (akıcı hassasiyet için x10)
+    max: 80,
     dialStartAngle: 135,
     dialEndAngle: 45,
     value: 0,
@@ -66,28 +60,7 @@ export function createHud(callbacks = {}) {
     label: (v) => (v / 10).toFixed(1),
   });
 
-  // --- ETKİLEŞİM DİNLEYİCİLERİ (Mevcut tuş atamalarıyla sıfır çakışma) ---
-  radioBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (callbacks.onSelectRadio) callbacks.onSelectRadio(Number(btn.dataset.ch));
-      btn.blur();
-    });
-  });
-
-  if (btnSmoke) {
-    btnSmoke.addEventListener('click', () => {
-      if (callbacks.onSmoke) callbacks.onSmoke();
-      btnSmoke.blur();
-    });
-  }
-  if (btnDrink) {
-    btnDrink.addEventListener('click', () => {
-      if (callbacks.onDrink) callbacks.onDrink();
-      btnDrink.blur();
-    });
-  }
-
-  // --- DEĞİŞİM ÖNBELLEĞİ (Sadece anlamlı değişiklikte DOM/SVG güncelle -> 60+ FPS!) ---
+  // --- DEĞİŞİM ÖNBELLEĞİ (Sadece anlamlı değişiklikte DOM/SVG güncelle -> 150+ FPS!) ---
   const prev = {
     speed: -1,
     rpmTenths: -1,
@@ -101,14 +74,11 @@ export function createHud(callbacks = {}) {
     isCockpit: null,
     headlightMode: -1,
     engineRunning: null,
-    radioChannel: -99,
-    radioInterfered: null,
+    radioText: '',
     paranormalActive: false,
     drunkBucket: -1,
-    smokeActive: false,
-    cigLabel: ' SİGARA',
-    drinkActive: false,
-    drinkLabel: ' VİSKİ',
+    cigLabel: '',
+    drinkLabel: '',
   };
 
   function show() {
@@ -117,20 +87,33 @@ export function createHud(callbacks = {}) {
 
   function hide() {
     hudRoot.classList.add('hidden');
+    setRadioTooltip(null);
   }
 
-  function showBanner(message) {
+  function showBanner(message, opts = {}) {
     eventText.textContent = message;
+    eventBanner.classList.toggle('scary', Boolean(opts.scary));
+    eventBanner.classList.toggle('cold', Boolean(opts.scary && opts.tone === 'cold'));
     eventBanner.classList.remove('hidden');
   }
 
   function hideBanner() {
     eventBanner.classList.add('hidden');
+    eventBanner.classList.remove('scary', 'cold');
   }
 
-  /**
-   * Read-only oyun durumunu alır ve yalnızca değişen HUD parçalarını günceller.
-   */
+  function setRadioTooltip(label, x = 0, y = 0) {
+    if (!radioTooltip) return;
+    if (!label) {
+      radioTooltip.classList.add('hidden');
+      return;
+    }
+    radioTooltip.textContent = label;
+    radioTooltip.style.left = `${x}px`;
+    radioTooltip.style.top = `${y}px`;
+    radioTooltip.classList.remove('hidden');
+  }
+
   function update(state) {
     // 1. Hız Kadranı (0 - 280 KM/H) + Analog İbre
     const speedRounded = Math.round(state.speedKmh);
@@ -143,7 +126,7 @@ export function createHud(callbacks = {}) {
 
     // 2. Devir Kadranı (0.0 - 8.0 x1000 RPM) + Analog İbre
     const effectiveRpm = state.engineRunning ? state.rpm : 0;
-    const rpmTenths = Math.round(effectiveRpm * 76); // max ~7.6 x1000 RPM
+    const rpmTenths = Math.round(effectiveRpm * 76);
     if (rpmTenths !== prev.rpmTenths) {
       prev.rpmTenths = rpmTenths;
       rpmGauge.setValue(rpmTenths);
@@ -151,7 +134,7 @@ export function createHud(callbacks = {}) {
       rpmNeedle.style.transform = `rotate(${rpmDeg.toFixed(1)}deg)`;
     }
 
-    // 3. Retro Vites Göstergesi (R, N, 1, 2, 3, 4)
+    // 3. Vites Göstergesi (R, N, 1, 2, 3, 4)
     let gearChar = String(state.gear);
     if (!state.engineRunning) gearChar = '—';
     else if (state.speedKmh < 1.5 && state.braking) gearChar = 'R';
@@ -162,13 +145,12 @@ export function createHud(callbacks = {}) {
       gearWindow.classList.toggle('off', !state.engineRunning);
     }
 
-    // Drift göstergesi
     if (state.isDrifting !== prev.drift) {
       prev.drift = state.isDrifting;
       driftBadge.classList.toggle('active', state.isDrifting);
     }
 
-    // 4. Hellfire Turbo (SHIFT) Barı & Kadran Alev Aydınlatması
+    // 4. Hellfire Turbo (SHIFT) Barı & Kadran Alev Tepkisi
     const tPct = Math.round(state.turboFuel);
     if (tPct !== prev.turboPct) {
       prev.turboPct = tPct;
@@ -180,7 +162,7 @@ export function createHud(callbacks = {}) {
       gaugePanel.classList.toggle('turbo-active', state.turboActive);
     }
 
-    // 5. Mesafe & FPS / Grafik etiketi
+    // 5. Mesafe & FPS
     const distText = `${(state.distanceMeters / 1000).toFixed(2)} km`;
     if (distText !== prev.distText) {
       prev.distText = distText;
@@ -194,23 +176,42 @@ export function createHud(callbacks = {}) {
       fpsVal.textContent = fpsText;
     }
 
-    // 6. Sol Alt Durum Çubuğu: Kontak [E], Far [H], Kamera [C]
+    // 6. En Sol Alt Ufak Kısayol Değerleri
     if (state.engineRunning !== prev.engineRunning) {
       prev.engineRunning = state.engineRunning;
-      statusEngine.classList.toggle('off', !state.engineRunning);
-      statusEngineVal.textContent = state.engineRunning ? 'Açık' : 'Kapalı';
+      if (scEngine) scEngine.textContent = state.engineRunning ? 'Kontak: Açık' : 'Kontak: Kapalı';
     }
 
     if (state.headlightMode !== prev.headlightMode) {
       prev.headlightMode = state.headlightMode;
-      statusHeadlight.classList.toggle('off', state.headlightMode === 0);
-      statusHeadlight.classList.toggle('high', state.headlightMode === 2);
-      statusHeadlightVal.textContent = HEADLIGHT_LABELS[state.headlightMode] || 'Kısa';
+      if (scHeadlight) scHeadlight.textContent = `Far: ${HEADLIGHT_LABELS[state.headlightMode] || 'Kısa'}`;
     }
 
     if (state.cameraName !== prev.cameraName) {
       prev.cameraName = state.cameraName;
-      statusCameraVal.textContent = state.cameraName;
+      if (scCamera) scCamera.textContent = state.cameraName;
+    }
+
+    const radioShort =
+      state.radioChannel === -1
+        ? 'Teyp: Kapalı'
+        : state.radioInterfered
+          ? 'Teyp: Parazit'
+          : `Teyp: ${(RADIO_STATIONS[state.radioChannel]?.name || '66.6 FM').split('—')[0].trim()}`;
+    if (radioShort !== prev.radioText) {
+      prev.radioText = radioShort;
+      if (scRadio) scRadio.textContent = radioShort;
+    }
+
+    if (typeof state.cigPuffsLeft === 'number') {
+      const cLabel =
+        state.cigPuffsLeft > 0
+          ? `Sigara ${state.cigPuffsLeft}/${state.maxCigPuffs || 8}`
+          : 'Yeni sigara yak';
+      if (cLabel !== prev.cigLabel) {
+        prev.cigLabel = cLabel;
+        if (scCig) scCig.textContent = cLabel;
+      }
     }
 
     // 7. Kokpit (FPS) Kamera Opaklık Uyumu (0.35 kokpitte, 1.0 dış kameralarda)
@@ -219,47 +220,15 @@ export function createHud(callbacks = {}) {
       hudRoot.classList.toggle('hud-cockpit', state.isCockpit);
     }
 
-    // 8. Delco Radyo Kanalı & Sinyal Durumu
-    if (state.radioChannel !== prev.radioChannel) {
-      prev.radioChannel = state.radioChannel;
-      prev.radioInterfered = null;
-      radioBtns.forEach((btn) => {
-        btn.classList.toggle('active', Number(btn.dataset.ch) === state.radioChannel);
-      });
-
-      if (state.radioChannel === -1) {
-        radioStationName.textContent = 'Off — Sadece V8 ve gece';
-        radioSignal.textContent = 'Kapalı';
-        radioSignal.classList.remove('static');
-        eqBars.classList.add('off');
-      } else {
-        const st = RADIO_STATIONS[state.radioChannel];
-        radioStationName.textContent = st.name;
-        dialNeedle.style.left = st.needlePos;
-        eqBars.classList.remove('off');
-      }
-    }
-
-    if (state.radioChannel !== -1 && state.radioInterfered !== prev.radioInterfered) {
-      prev.radioInterfered = state.radioInterfered;
-      if (state.radioInterfered) {
-        radioSignal.textContent = 'Parazit';
-        radioSignal.classList.add('static');
-      } else {
-        radioSignal.textContent = 'Sinyal güçlü';
-        radioSignal.classList.remove('static');
-      }
-    }
-
-    // 9. Paranormal Olay HUD Glitch / Chromatic Aberration Tepkisi (Saf CSS)
+    // 8. Paranormal Olay HUD Glitch / Chromatic Aberration Tepkisi
     const isParanormal = Boolean(state.paranormalActive || state.radioInterfered);
     if (isParanormal !== prev.paranormalActive) {
       prev.paranormalActive = isParanormal;
       hudRoot.classList.toggle('paranormal-active', isParanormal);
     }
 
-    // 10. Alkol (Viski - G) HUD Bulanıklık & Salınım Tepkisi (Saf CSS değişkenleri)
-    const drunkBucket = Math.round(state.drunkLevel * 20); // 0..20 kademeli -> gereksiz style yazımını önler
+    // 9. Alkol (Viski - G) HUD Bulanıklık & Salınım Tepkisi
+    const drunkBucket = Math.round(state.drunkLevel * 20);
     if (drunkBucket !== prev.drunkBucket) {
       prev.drunkBucket = drunkBucket;
       const lvl = drunkBucket / 20;
@@ -268,33 +237,11 @@ export function createHud(callbacks = {}) {
       hudRoot.style.setProperty('--hud-drunk-blur', active ? `${(lvl * 1.15).toFixed(2)}px` : '0px');
       hudRoot.style.setProperty('--hud-drunk-sway', active ? `${(lvl * 1.35).toFixed(2)}deg` : '0deg');
 
-      const dLabel = lvl > 0.65 ? ' Sarhoş' : lvl > 0.05 ? ' Çakırkeyif' : ' Viski';
-      if (dLabel !== prev.drinkLabel && btnDrink && btnDrink.lastChild) {
+      const dLabel = lvl > 0.65 ? 'Sarhoş' : lvl > 0.05 ? 'Çakırkeyif' : 'Viski';
+      if (dLabel !== prev.drinkLabel) {
         prev.drinkLabel = dLabel;
-        btnDrink.lastChild.textContent = dLabel;
+        if (scDrink) scDrink.textContent = dLabel;
       }
-    }
-
-    // 11. Sigara (8 nefes sayacı) / Viski buton aktiflik vurgusu
-    const smokeAct = state.handAction === 'smoke';
-    if (smokeAct !== prev.smokeActive && btnSmoke) {
-      prev.smokeActive = smokeAct;
-      btnSmoke.classList.toggle('active', smokeAct);
-    }
-    if (typeof state.cigPuffsLeft === 'number' && btnSmoke && btnSmoke.lastChild) {
-      const cLabel =
-        state.cigPuffsLeft > 0
-          ? ` Sigara ${state.cigPuffsLeft}/${state.maxCigPuffs || 8}`
-          : ' Yeni yak';
-      if (cLabel !== prev.cigLabel) {
-        prev.cigLabel = cLabel;
-        btnSmoke.lastChild.textContent = cLabel;
-      }
-    }
-    const drinkAct = state.handAction === 'drink';
-    if (drinkAct !== prev.drinkActive && btnDrink) {
-      prev.drinkActive = drinkAct;
-      btnDrink.classList.toggle('active', drinkAct);
     }
   }
 
@@ -303,6 +250,7 @@ export function createHud(callbacks = {}) {
     hide,
     showBanner,
     hideBanner,
+    setRadioTooltip,
     update,
   };
 }

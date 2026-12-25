@@ -566,6 +566,41 @@ export function createAudioEngine() {
     src.stop(now + 0.12);
   }
 
+  function playRadioClick() {
+    if (!ctx || !noiseBuffer) return;
+    ensureRunning();
+    const now = ctx.currentTime;
+
+    // 1967 Delco mekanik krom tuş basma "KTAK!" sesi
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime(1950, now);
+    filt.Q.value = 3.2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.24, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.055);
+
+    const thump = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thump.type = 'triangle';
+    thump.frequency.setValueAtTime(190, now);
+    thump.frequency.exponentialRampToValueAtTime(68, now + 0.035);
+    tg.gain.setValueAtTime(0.18, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+    thump.connect(tg);
+    tg.connect(ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.045);
+  }
+
   function playHorn() {
     if (!ctx) return;
     ensureRunning();
@@ -672,6 +707,7 @@ export function createAudioEngine() {
     playDrinkGulp,
     playCapOpen,
     playCapClose,
+    playRadioClick,
     playHorn,
     getCurrentChannel: () => currentChannel,
     isInterfered: () => interferenceLevel > 0.25,

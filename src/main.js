@@ -211,12 +211,57 @@ function showTransientBanner(message, ms = 1600) {
 
 const keys = {};
 
-const hud = createHud({
-  onSelectRadio: (ch) => {
-    if (gameState === 'playing') selectRadioChannel(ch);
-  },
-  onSmoke: triggerSmoke,
-  onDrink: triggerDrink,
+const hud = createHud();
+
+// =========================================================================
+// FPS KOKPİT 3D TEYP TIKLAMA & HOVER RAYCASTER (Sadece FPS modunda aktif!)
+// =========================================================================
+const radioRaycaster = new THREE.Raycaster();
+const pointerNdc = new THREE.Vector2();
+let lastActiveRadioChannel = 0;
+
+function pickDashboardRadio(clientX, clientY) {
+  if (gameState !== 'playing' || cameraMode !== 0 || !impala.radioInteractables.length) return null;
+  pointerNdc.x = (clientX / window.innerWidth) * 2 - 1;
+  pointerNdc.y = -(clientY / window.innerHeight) * 2 + 1;
+  radioRaycaster.setFromCamera(pointerNdc, camera);
+  const hits = radioRaycaster.intersectObjects(impala.radioInteractables, false);
+  return hits.length > 0 ? hits[0].object : null;
+}
+
+canvas.addEventListener('pointermove', (e) => {
+  const hit = pickDashboardRadio(e.clientX, e.clientY);
+  impala.setRadioHover(hit);
+  if (hit) {
+    canvas.style.cursor = 'pointer';
+    hud.setRadioTooltip(hit.userData.radioLabel || 'Delco Teyp', e.clientX, e.clientY);
+  } else {
+    if (canvas.style.cursor) canvas.style.cursor = '';
+    hud.setRadioTooltip(null);
+  }
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  const hit = pickDashboardRadio(e.clientX, e.clientY);
+  if (!hit) return;
+
+  audio.init();
+  audio.playRadioClick();
+
+  if (typeof hit.userData.radioChannel === 'number') {
+    const ch = hit.userData.radioChannel;
+    if (ch !== -1) lastActiveRadioChannel = ch;
+    selectRadioChannel(ch);
+  } else if (hit.userData.radioAction === 'cycle') {
+    cycleRadio();
+  } else if (hit.userData.radioAction === 'toggle') {
+    if (audio.getCurrentChannel() === -1) {
+      selectRadioChannel(lastActiveRadioChannel);
+    } else {
+      selectRadioChannel(-1);
+    }
+  }
 });
 
 // =========================================================================
@@ -225,7 +270,7 @@ const hud = createHud({
 const entities = createEntitiesManager(scene, audio, world, {
   onEventStart(message, tone) {
     paranormalActive = true;
-    hud.showBanner(message);
+    hud.showBanner(message, { scary: true, tone });
     if (tone === 'cold') paranormalOverlay.classList.add('cold');
     else paranormalOverlay.classList.remove('cold');
   },
@@ -289,12 +334,14 @@ function triggerDrink() {
 // =========================================================================
 function selectRadioChannel(ch) {
   audio.init();
+  if (ch !== -1) lastActiveRadioChannel = ch;
   audio.setRadioChannel(ch);
 }
 
 function cycleRadio() {
   const cur = audio.getCurrentChannel();
   const next = cur >= RADIO_STATIONS.length - 1 ? -1 : cur + 1;
+  audio.playRadioClick();
   selectRadioChannel(next);
 }
 
@@ -305,6 +352,11 @@ function cycleHeadlights() {
 function cycleCamera() {
   cameraMode = (cameraMode + 1) % CAMERA_NAMES.length;
   cameraJustSwitched = true;
+  if (cameraMode !== 0) {
+    impala.setRadioHover(null);
+    hud.setRadioTooltip(null);
+    if (canvas.style.cursor) canvas.style.cursor = '';
+  }
 }
 
 function toggleQuality() {
@@ -432,6 +484,9 @@ function openPauseMenu() {
   if (gameState !== 'playing') return;
   gameState = 'paused';
   clearMovementKeys();
+  impala.setRadioHover(null);
+  hud.setRadioTooltip(null);
+  if (canvas.style.cursor) canvas.style.cursor = '';
   menu.autoSave(getCurrentRunSnapshot());
   menu.showPauseMenu(getCurrentRunSnapshot());
 }
@@ -509,11 +564,11 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     audio.playHorn();
   }
-  if (code === 'Digit1') selectRadioChannel(0);
-  if (code === 'Digit2') selectRadioChannel(1);
-  if (code === 'Digit3') selectRadioChannel(2);
-  if (code === 'Digit4') selectRadioChannel(3);
-  if (code === 'Digit5' || code === 'Digit0') selectRadioChannel(-1);
+  if (code === 'Digit1') { audio.playRadioClick(); selectRadioChannel(0); }
+  if (code === 'Digit2') { audio.playRadioClick(); selectRadioChannel(1); }
+  if (code === 'Digit3') { audio.playRadioClick(); selectRadioChannel(2); }
+  if (code === 'Digit4') { audio.playRadioClick(); selectRadioChannel(3); }
+  if (code === 'Digit5' || code === 'Digit0') { audio.playRadioClick(); selectRadioChannel(-1); }
 });
 
 window.addEventListener('keyup', (e) => {
@@ -632,6 +687,7 @@ function animate() {
       gear: 1,
       flickerMult: 1,
     });
+    impala.updateDashboardRadio(dt, 0, false, true);
     world.update(dt, 9, elapsed);
 
     computeShowroomCamera(elapsed);
@@ -804,7 +860,7 @@ function animate() {
   impala.roadFillLight.intensity = (headlightMode === 0 ? 0 : 2.8) * flickerMult;
   impala.setHeadlightEmissive(headlightMode !== 0 && flickerMult >= 0.5);
 
-  // Canlı 3D Kokpit Göstergeleri (7 ibre + gösterge paneli ışığı + gaz/fren pedalları + vites kolu)
+  // Canlı 3D Kokpit Göstergeleri (7 ibre + gösterge paneli ışığı + gaz/fren pedalları + vites kolu) & 3D Teyp
   impala.updateCockpitInstruments(dt, {
     speedKmh: phys.speedKmh,
     rpm: phys.rpm,
@@ -816,6 +872,7 @@ function animate() {
     gear: phys.gear,
     flickerMult,
   });
+  impala.updateDashboardRadio(dt, audio.getCurrentChannel(), audio.isInterfered(), engineRunning);
 
   // --- 5. DÜNYA, PARANORMAL OLAYLAR & GERÇEK V8 SES MODU ---
   world.update(dt, phys.speedMps, elapsed);

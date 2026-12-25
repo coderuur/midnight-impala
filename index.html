@@ -131,7 +131,10 @@
       <div id="drawer-body"></div>
     </aside>
 
-    <!-- 1967 Classic Analog HUD (svg-gauge + Delco Radio) -->
+    <!-- 3D Cockpit Tape Deck Hover Tooltip -->
+    <div id="radio-tooltip" class="radio-tooltip hidden"></div>
+
+    <!-- 1967 Chevrolet Impala SS Transparent HUD -->
     <div id="hud" class="hidden">
       <div class="hud-top">
         <div class="hud-stat hud-top-side">
@@ -151,76 +154,51 @@
       </div>
 
       <div class="hud-bottom">
-        <!-- Sol Alt: Durum Çubuğu + Klasik Delco Radyo + Sol El Aksiyonları -->
-        <div class="hud-left-stack">
-          <div class="status-strip">
-            <div class="status-chip" id="status-engine">
-              <span class="chip-key">Kontak [E] <span class="chip-led"></span></span>
-              <span class="chip-val" id="status-engine-val">Açık</span>
-            </div>
-            <div class="status-chip" id="status-headlight">
-              <span class="chip-key">Far [H] <span class="chip-led"></span></span>
-              <span class="chip-val" id="status-headlight-val">Kısa</span>
-            </div>
-            <div class="status-chip" id="status-camera">
-              <span class="chip-key">Kamera [C]</span>
-              <span class="chip-val" id="status-camera-val">Kokpit</span>
-            </div>
+        <!-- En Sol Alt: Sadece Ufak, Saydam Kısayollar -->
+        <div class="hud-shortcuts" id="hud-shortcuts">
+          <div class="shortcut-line">
+            <span><kbd>C</kbd> <em id="sc-camera">Kokpit</em></span>
+            <span><kbd>H</kbd> <em id="sc-headlight">Far: Kısa</em></span>
+            <span><kbd>E</kbd> <em id="sc-engine">Kontak: Açık</em></span>
           </div>
-
-          <div class="radio-panel" id="radio-panel">
-            <div class="radio-header">
-              <span class="radio-brand">Delco AM/FM '67</span>
-              <span class="radio-signal" id="radio-signal">Sinyal güçlü</span>
-            </div>
-            <div class="radio-dial">
-              <div class="dial-scale">
-                <span>66.6</span><span>88.9</span><span>101.3</span><span>108.0</span>
-              </div>
-              <div class="dial-needle" id="dial-needle"></div>
-            </div>
-            <div class="radio-station-row">
-              <div class="radio-station-name" id="radio-station-name">66.6 FM — Midnight Blues</div>
-              <div class="eq-bars" id="eq-bars"><span></span><span></span><span></span><span></span></div>
-            </div>
-            <div class="radio-buttons">
-              <button class="radio-btn active" data-ch="0">66.6</button>
-              <button class="radio-btn" data-ch="1">88.9</button>
-              <button class="radio-btn" data-ch="2">101.3</button>
-              <button class="radio-btn" data-ch="3">108.0</button>
-              <button class="radio-btn off" data-ch="-1">Off</button>
-            </div>
-          </div>
-
-          <div class="hand-actions">
-            <button class="action-pill" id="btn-smoke"><kbd>F</kbd> Sigara 8/8</button>
-            <button class="action-pill" id="btn-drink"><kbd>G</kbd> Viski</button>
+          <div class="shortcut-line">
+            <span><kbd>F</kbd> <em id="sc-cig">Sigara 8/8</em></span>
+            <span><kbd>G</kbd> <em id="sc-drink">Viski</em></span>
+            <span><kbd>R</kbd> <em id="sc-radio">Teyp: 66.6 FM</em></span>
+            <span><kbd>X</kbd> <em>Drift</em></span>
           </div>
         </div>
 
-        <!-- Sağ Alt: 1967 Klasik Amerikan SVG Kadranlar (Hız + Devir) + Vites + Hellfire Turbo -->
+        <!-- Sağ Alt: 1967 Chevrolet Impala SS İkiz Krom Kadranlar + Hellfire Turbo -->
         <div class="gauge-cluster-panel" id="gauge-cluster-panel">
-          <div class="gauges-row">
-            <div class="analog-bezel">
-              <div id="gauge-speed" class="gauge-container"></div>
-              <div id="needle-speed" class="analog-needle"></div>
-              <div class="analog-cap"></div>
-              <span class="gauge-caption">km/h</span>
+          <div class="impala-gauges-row">
+            <div class="impala-pod">
+              <div class="analog-bezel">
+                <div class="bezel-glass-glare"></div>
+                <div id="gauge-speed" class="gauge-container"></div>
+                <div id="needle-speed" class="analog-needle"></div>
+                <div class="analog-cap"></div>
+                <span class="gauge-caption">KM/H</span>
+              </div>
             </div>
 
             <div class="gear-center-box">
+              <div class="impala-crest">'67 IMPALA</div>
               <div class="gear-window" id="gear-window">
                 <span class="gear-title">Vites</span>
                 <span class="gear-char" id="gear-val">1</span>
               </div>
-              <span id="drift-badge" class="drift-badge">Drift</span>
+              <span id="drift-badge" class="drift-badge">DRIFT</span>
             </div>
 
-            <div class="analog-bezel">
-              <div id="gauge-rpm" class="gauge-container"></div>
-              <div id="needle-rpm" class="analog-needle"></div>
-              <div class="analog-cap"></div>
-              <span class="gauge-caption">x1000 rpm</span>
+            <div class="impala-pod">
+              <div class="analog-bezel">
+                <div class="bezel-glass-glare"></div>
+                <div id="gauge-rpm" class="gauge-container"></div>
+                <div id="needle-rpm" class="analog-needle"></div>
+                <div class="analog-cap"></div>
+                <span class="gauge-caption">RPM ×1000</span>
+              </div>
             </div>
           </div>
 

@@ -563,6 +563,238 @@ export function createImpala(onLoaded, onProgress) {
   bodyGroup.add(charmPivot);
 
   // =========================================================================
+  // 2B. KOKPİT İÇİ ETKİLEŞİMLİ 3D 1967 DELCO TEYP & RADYO ÜNİTESİ (FPS'DE TIKLANABİLİR!)
+  // (Desktop_LP düz orta göğüs yuvasına z=-0.651 milimetrik gömülü!)
+  // =========================================================================
+  const radioInteractables = [];
+  const radioPushButtons = [];
+  let radioPowerKnob = null;
+  let radioTuneKnob = null;
+  const cassetteReels = [];
+  let hoveredRadioMesh = null;
+
+  const radioScreenCanvas = document.createElement('canvas');
+  radioScreenCanvas.width = 512;
+  radioScreenCanvas.height = 96;
+  const radioScreenCtx = radioScreenCanvas.getContext('2d');
+  const radioScreenTex = new THREE.CanvasTexture(radioScreenCanvas);
+  radioScreenTex.colorSpace = THREE.SRGBColorSpace;
+
+  const RADIO_LABELS_3D = [
+    { ch: 0, freq: '66.6', title: '66.6 FM — MIDNIGHT BLUES', needle: 0.14 },
+    { ch: 1, freq: '88.9', title: '88.9 FM — CATHEDRAL DRONE', needle: 0.39 },
+    { ch: 2, freq: '101.3', title: '101.3 FM — OUTLAW COUNTRY', needle: 0.65 },
+    { ch: 3, freq: '108.0', title: '108.0 FM — ÖLÜ FREKANS', needle: 0.88 },
+    { ch: -1, freq: 'OFF', title: 'TEYP KAPALI', needle: 0.06 },
+  ];
+
+  const radioScreenMat = new THREE.MeshBasicMaterial({ map: radioScreenTex });
+  let lastRadioDrawKey = '';
+
+  function redrawRadioScreen(channel, interfered, engineRunning) {
+    const isOff = channel === -1 || !engineRunning;
+    const key = `${channel}|${interfered ? 1 : 0}|${engineRunning ? 1 : 0}`;
+    if (key === lastRadioDrawKey) return;
+    lastRadioDrawKey = key;
+
+    const ctx = radioScreenCtx;
+    const w = radioScreenCanvas.width;
+    const h = radioScreenCanvas.height;
+
+    // Arka plan: 1967 Delco koyu zümrüt cam (parazitte kan kırmızısı!)
+    ctx.fillStyle = isOff ? '#070a09' : interfered ? '#210709' : '#081b12';
+    ctx.fillRect(0, 0, w, h);
+
+    // İnce kenar çizgisi
+    ctx.strokeStyle = isOff ? '#1d2421' : interfered ? '#d43a30' : '#4ec484';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(3, 3, w - 6, h - 6);
+
+    // Üst frekans cetveli
+    const freqs = ['66.6', '88.9', '101.3', '108.0'];
+    ctx.font = '600 18px "JetBrains Mono", monospace';
+    ctx.fillStyle = isOff ? '#283630' : interfered ? '#ff7c72' : '#7ef0b0';
+    ctx.textAlign = 'center';
+    const xs = [72, 200, 332, 452];
+    for (let i = 0; i < freqs.length; i++) {
+      ctx.fillText(freqs[i], xs[i], 32);
+    }
+
+    // Derece çizgileri
+    ctx.strokeStyle = isOff ? '#1a2520' : interfered ? 'rgba(255,95,85,0.45)' : 'rgba(126,240,176,0.35)';
+    ctx.lineWidth = 2;
+    for (let tx = 28; tx <= w - 28; tx += 16) {
+      const tall = tx % 64 === 0 ? 11 : 6;
+      ctx.beginPath();
+      ctx.moveTo(tx, 42);
+      ctx.lineTo(tx, 42 + tall);
+      ctx.stroke();
+    }
+
+    // Kayan turuncu ibre
+    const info = RADIO_LABELS_3D.find((r) => r.ch === channel) || RADIO_LABELS_3D[4];
+    const nx = 28 + info.needle * (w - 56);
+    if (!isOff) {
+      ctx.fillStyle = interfered ? '#ff2a1e' : '#ff6b2b';
+      ctx.fillRect(nx - 3, 10, 6, 46);
+    }
+
+    // Alt istasyon adı / parazit yazısı
+    ctx.font = '600 17px "JetBrains Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = isOff ? '#3d4542' : interfered ? '#ff5448' : '#e6dcc8';
+    const bottomTxt = isOff
+      ? 'DELCO STEREO · KAPALI'
+      : interfered
+        ? '▲ SİNYAL PARAZİTİ — PARANORMAL'
+        : info.title;
+    ctx.fillText(bottomTxt, 20, 80);
+
+    radioScreenTex.needsUpdate = true;
+  }
+
+  (function buildDashboardTapeDeck() {
+    const deckGroup = new THREE.Group();
+    // Desktop_LP düz orta göğüs yuvasına (z=-0.651) gömülü, sürücüye hafif dönük!
+    deckGroup.position.set(0.035, 0.822, -0.635);
+    deckGroup.rotation.set(-0.04, -0.15, 0);
+
+    const fasciaMat = new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.58, metalness: 0.28 });
+    const slotMat = new THREE.MeshBasicMaterial({ color: 0x050507 });
+    const reelMat = new THREE.MeshLambertMaterial({ color: 0xd9d4c8 });
+
+    // 1) Fırçalanmış krom dış çerçeve + siyah ön yüz
+    const chromeBezel = new THREE.Mesh(new THREE.BoxGeometry(0.218, 0.088, 0.020), chromeMat);
+    deckGroup.add(chromeBezel);
+
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(0.206, 0.076, 0.022), fasciaMat);
+    fascia.position.z = 0.002;
+    deckGroup.add(fascia);
+
+    // 2) Arkadan aydınlatmalı cam frekans göstergesi
+    const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.142, 0.026), radioScreenMat);
+    screenMesh.position.set(0, 0.020, 0.014);
+    deckGroup.add(screenMesh);
+
+    // 3) Kaset teyp yuvası + 2 dönen mini kaset makarası
+    const slotMesh = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.015, 0.005), slotMat);
+    slotMesh.position.set(0, -0.004, 0.012);
+    deckGroup.add(slotMesh);
+
+    const tapeLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.088, 0.011),
+      new THREE.MeshBasicMaterial({ color: 0x2a1b12 })
+    );
+    tapeLabel.position.set(0, -0.004, 0.0148);
+    deckGroup.add(tapeLabel);
+
+    [-0.022, 0.022].forEach((rx) => {
+      const reel = new THREE.Group();
+      reel.position.set(rx, -0.004, 0.0152);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.0022, 0.0044, 8), reelMat);
+      reel.add(ring);
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.0014, 0.0005), reelMat);
+      reel.add(spoke);
+      deckGroup.add(reel);
+      cassetteReels.push(reel);
+    });
+
+    // 4) 5 Adet Gerçek Tıklanabilir 3D Krom İstasyon Tuşu ([66.6] [88.9] [101.3] [108.0] [OFF])
+    const btnPositions = [-0.056, -0.028, 0.0, 0.028, 0.056];
+    for (let i = 0; i < RADIO_LABELS_3D.length; i++) {
+      const cfg = RADIO_LABELS_3D[i];
+      const bMat = new THREE.MeshStandardMaterial({
+        color: cfg.ch === -1 ? 0x6b322e : 0xcdd4de,
+        metalness: 0.85,
+        roughness: 0.22,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0,
+      });
+      const btn = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.011, 0.014), bMat);
+      btn.position.set(btnPositions[i], -0.024, 0.015);
+      btn.userData = {
+        radioChannel: cfg.ch,
+        radioLabel: cfg.ch === -1 ? 'Teybi Kapat (OFF)' : cfg.title,
+        baseZ: 0.015,
+      };
+      deckGroup.add(btn);
+      radioPushButtons.push(btn);
+      radioInteractables.push(btn);
+    }
+
+    // 5) Sol (Aç/Kapa) ve Sağ (Kanal Değiştir) 3D Döner Krom Düğmeler
+    const makeKnob = (xPos, action, label) => {
+      const kMat = new THREE.MeshStandardMaterial({
+        color: 0xd8dfe8,
+        metalness: 0.9,
+        roughness: 0.16,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0,
+      });
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.018, 14), kMat);
+      knob.rotation.x = Math.PI / 2;
+      knob.position.set(xPos, -0.004, 0.018);
+      knob.userData = { radioAction: action, radioLabel: label };
+      // Üstünde dönüşü gösteren çentik
+      const notch = new THREE.Mesh(
+        new THREE.BoxGeometry(0.0022, 0.004, 0.010),
+        new THREE.MeshBasicMaterial({ color: 0xff6b2b })
+      );
+      notch.position.set(0, 0.0095, -0.004);
+      knob.add(notch);
+      deckGroup.add(knob);
+      radioInteractables.push(knob);
+      return knob;
+    };
+
+    radioPowerKnob = makeKnob(-0.088, 'toggle', 'Teyp Güç (Aç / Kapa)');
+    radioTuneKnob = makeKnob(0.088, 'cycle', 'Sonraki Frekans [R]');
+
+    redrawRadioScreen(0, false, true);
+    bodyGroup.add(deckGroup);
+  })();
+
+  function setRadioHover(meshOrNull) {
+    if (hoveredRadioMesh === meshOrNull) return;
+    if (hoveredRadioMesh && hoveredRadioMesh.material && hoveredRadioMesh.material.emissive) {
+      hoveredRadioMesh.material.emissive.setHex(0x000000);
+      hoveredRadioMesh.material.emissiveIntensity = 0;
+    }
+    hoveredRadioMesh = meshOrNull;
+    if (hoveredRadioMesh && hoveredRadioMesh.material && hoveredRadioMesh.material.emissive) {
+      hoveredRadioMesh.material.emissive.setHex(0xd48a46);
+      hoveredRadioMesh.material.emissiveIntensity = 0.85;
+    }
+  }
+
+  function updateDashboardRadio(dt, channel, interfered, engineRunning) {
+    redrawRadioScreen(channel, interfered, engineRunning);
+
+    const active = channel !== -1 && engineRunning;
+    // Aktif kanalın 3D krom tuşunu fiziksel olarak içeri basılı tut!
+    for (const btn of radioPushButtons) {
+      const pressed = btn.userData.radioChannel === channel;
+      const targetZ = pressed ? btn.userData.baseZ - 0.0055 : btn.userData.baseZ;
+      btn.position.z += (targetZ - btn.position.z) * Math.min(1, dt * 16);
+    }
+
+    // Döner düğme açıları & kaset makaralarının dönmesi
+    if (radioPowerKnob) {
+      const targetRot = active ? 0.85 : -0.6;
+      radioPowerKnob.rotation.y += (targetRot - radioPowerKnob.rotation.y) * Math.min(1, dt * 10);
+    }
+    if (radioTuneKnob) {
+      const targetTune = (channel + 1) * 0.65;
+      radioTuneKnob.rotation.y += (targetTune - radioTuneKnob.rotation.y) * Math.min(1, dt * 10);
+    }
+    if (active) {
+      for (const reel of cassetteReels) {
+        reel.rotation.z -= dt * 2.8;
+      }
+    }
+  }
+
+  // =========================================================================
   // 3. 3D SİGARA (İŞARET-ORTA PARMAK V-ARASI + DOĞRU YÖN + 8 NEFES) & WHITE HORSE VİSKİ
   // =========================================================================
   const cigFilterTex = texLoader.load('./models/cig/filter.jpg');
@@ -1708,6 +1940,9 @@ export function createImpala(onLoaded, onProgress) {
     setSteeringAngle,
     updateWheels,
     updateCockpitInstruments,
+    updateDashboardRadio,
+    setRadioHover,
+    radioInteractables,
     setCigaretteProgress,
     setHeadlightEmissive,
     setSeatBottleVisible,
