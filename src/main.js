@@ -195,6 +195,7 @@ function triggerDrink() {
   drinkGulped = false;
   impala.cigGroup.visible = false;
   impala.bottleGroup.visible = true;
+  impala.setSeatBottleVisible(false);
   btnDrink.classList.add('active');
 }
 
@@ -397,6 +398,7 @@ function updateLeftHandAndSmoke(dt) {
     if (t >= 1) {
       handAction = 'idle';
       impala.bottleGroup.visible = false;
+      impala.setSeatBottleVisible(true);
       impala.cigGroup.visible = true;
       btnDrink.classList.remove('active');
     }
@@ -484,7 +486,7 @@ function animate() {
   impala.charmPivot.rotation.z = charmAngle;
 
   impala.updateGhostRiderFlames(elapsed, phys.turboActive);
-  impala.skullGroup.rotation.y = phys.steerAngle * 0.24;
+  impala.setDriverHeadYaw(phys.steerAngle * 0.24);
 
   for (const flame of impala.turboFlames) {
     flame.visible = phys.turboActive;
