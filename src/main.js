@@ -122,11 +122,14 @@ impala.root.position.set(physics.state.x, 0, 0);
 scene.add(impala.root);
 
 const audio = createAudioEngine();
+// Sayfa açılır açılmaz 8 V8 WAV sesini arka planda indir -> KONTAĞI ÇEVİR anında 0ms marş!
+audio.preload();
 
 // =========================================================================
 // OYUN DURUMU
 // =========================================================================
 let gameStarted = false;
+let engineRunning = true;
 let distanceMeters = 0;
 let charmAngle = 0;
 let charmVel = 0;
@@ -301,6 +304,17 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (code === 'KeyE') {
+    engineRunning = !engineRunning;
+    audio.triggerIgnition(engineRunning);
+    eventText.textContent = engineRunning ? 'V8 ATEŞLENDİ' : 'KONTAK KAPATILDI [E]';
+    eventBanner.classList.remove('hidden');
+    setTimeout(() => {
+      if (eventText.textContent === 'V8 ATEŞLENDİ' || eventText.textContent === 'KONTAK KAPATILDI [E]') {
+        eventBanner.classList.add('hidden');
+      }
+    }, 1600);
+  }
   if (code === 'KeyF') triggerSmoke();
   if (code === 'KeyG') triggerDrink();
   if (code === 'KeyR') cycleRadio();
@@ -326,10 +340,12 @@ window.addEventListener('keyup', (e) => {
 function startGame() {
   if (gameStarted || !modelReady) return;
   gameStarted = true;
+  engineRunning = true;
   enterFullscreen();
   audio.init();
   selectRadioChannel(0);
-  physics.state.speedMps = 20;
+  // Marş (START_UP.wav) ve rölanti (IDLE) duyulsun diye hafif başla; W ile V8 kükreyerek kalkar!
+  physics.state.speedMps = 4;
   startScreen.classList.add('fade-out');
   hud.classList.remove('hidden');
 }
@@ -554,13 +570,16 @@ function animate() {
   const drunkSway = drunkLevel > 0.05 ? Math.sin(elapsed * 1.65) * drunkLevel * 0.62 : 0;
   drunkLevel = Math.max(0, drunkLevel - dt * 0.022);
 
+  const throttleInput = engineRunning && (keys['KeyW'] || keys['ArrowUp']) ? 1 : 0;
+  const brakeInput = keys['KeyS'] || keys['ArrowDown'] ? 1 : 0;
+
   const phys = physics.step(
     dt,
     {
-      throttle: keys['KeyW'] || keys['ArrowUp'] ? 1 : 0,
-      brake: keys['KeyS'] || keys['ArrowDown'] ? 1 : 0,
+      throttle: throttleInput,
+      brake: brakeInput,
       steerRaw: (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0),
-      boost: keys['ShiftLeft'] || keys['ShiftRight'],
+      boost: engineRunning && (keys['ShiftLeft'] || keys['ShiftRight']),
       handbrake: Boolean(keys['KeyX']),
     },
     drunkSway
@@ -637,7 +656,8 @@ function animate() {
   world.update(dt, phys.speedMps, elapsed);
   entities.update(dt, phys.speedMps, phys.x);
   audio.update(dt, speedRatio, phys.turboActive, phys.rpm, phys.isDrifting, {
-    throttle: keys['KeyW'] || keys['ArrowUp'] ? 1 : 0,
+    throttle: throttleInput,
+    brake: brakeInput,
     isInterior: cameraMode === 0,
   });
 
