@@ -12,7 +12,7 @@ import { createCarPhysics } from './carPhysics.js';
 import { CinematicPostShader } from './shaders.js';
 
 // =========================================================================
-// RENDERER (GÖLGELENDİRME + HDR POST-PROCESSING PIPELINE)
+// RENDERER (GÖLGELENDİRME + GECE IBL YANSIMA + HDR POST-PROCESSING)
 // =========================================================================
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -21,33 +21,56 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.08, 340);
+const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.06, 340);
 
-// EffectComposer: RenderPass -> UnrealBloomPass (HDR Bloom) -> CinematicPostShader (Radial Blur + Grain)
+// Gece Ortam Yansıma Haritası (IBL) — Siyah 1967 Impala boyası ve krom tamponlar ay ışığını yansıtsın!
+(function setupNightEnvironmentMap() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x0c111d);
+
+  // Ay ışığı üst şerit yansıması (kaput ve krom kenarlarda keskin gece parıltısı)
+  const skyStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(36, 12),
+    new THREE.MeshBasicMaterial({ color: 0x6f8bb8, side: THREE.DoubleSide })
+  );
+  skyStrip.position.set(0, 12, -10);
+  skyStrip.rotation.x = Math.PI / 2.6;
+  envScene.add(skyStrip);
+
+  // Sol & sağ sokak lambası sıcak amber şerit yansımaları
+  [-14, 14].forEach((x) => {
+    const lampStrip = new THREE.Mesh(
+      new THREE.PlaneGeometry(4, 18),
+      new THREE.MeshBasicMaterial({ color: 0xc98b48, side: THREE.DoubleSide })
+    );
+    lampStrip.position.set(x, 4, 0);
+    lampStrip.rotation.y = Math.PI / 2;
+    envScene.add(lampStrip);
+  });
+
+  const envRT = pmrem.fromScene(envScene, 0.04);
+  scene.environment = envRT.texture;
+  pmrem.dispose();
+})();
+
+// EffectComposer: RenderPass -> UnrealBloomPass -> CinematicPostShader
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.55, // strength (Ghost Rider alevleri, farlar, stoplar, ay parlar)
-  0.48, // radius
-  0.62  // threshold
+  0.52,
+  0.46,
+  0.65
 );
 composer.addPass(bloomPass);
 
 const cinematicPass = new ShaderPass(CinematicPostShader);
 composer.addPass(cinematicPass);
-
-const world = createGothicWorld(scene);
-const impala = createImpala();
-const physics = createCarPhysics();
-impala.root.position.set(physics.state.x, 0, 0);
-scene.add(impala.root);
-
-const audio = createAudioEngine();
 
 // =========================================================================
 // UI ELEMANLARI
@@ -77,6 +100,18 @@ const radioBtns = document.querySelectorAll('.radio-btn');
 const btnSmoke = document.getElementById('btn-smoke');
 const btnDrink = document.getElementById('btn-drink');
 
+startBtn.textContent = 'IMPALA YÜKLENİYOR...';
+
+const world = createGothicWorld(scene);
+const physics = createCarPhysics();
+const impala = createImpala(() => {
+  startBtn.textContent = 'KONTAĞI ÇEVİR';
+});
+impala.root.position.set(physics.state.x, 0, 0);
+scene.add(impala.root);
+
+const audio = createAudioEngine();
+
 // =========================================================================
 // OYUN DURUMU
 // =========================================================================
@@ -94,7 +129,6 @@ let headlightMode = 1;
 let headlightFlickerTimer = 0;
 let shakeIntensity = 0;
 
-// Sol El Aksiyonları: 'idle' | 'smoke' | 'drink'
 let handAction = 'idle';
 let handActionTime = 0;
 let smokeExhaled = false;
@@ -171,7 +205,6 @@ function selectRadioChannel(ch) {
 
   if (ch === -1) {
     radioStationName.textContent = 'RADYO KAPALI — SADECE V8 VE GECE';
-    impala.radioScreenMat.color.setHex(0x0c1410);
     radioSignal.textContent = '○ KAPALI';
     radioSignal.classList.remove('static');
     eqBars.classList.add('off');
@@ -179,8 +212,6 @@ function selectRadioChannel(ch) {
     const st = RADIO_STATIONS[ch];
     radioStationName.textContent = st.name;
     dialNeedle.style.left = st.needlePos;
-    impala.radioDialNeedle.position.x = -0.04 + ch * 0.065;
-    impala.radioScreenMat.color.setHex(0x267546);
     eqBars.classList.remove('off');
   }
 }
@@ -264,37 +295,38 @@ window.addEventListener('resize', () => {
 });
 
 // =========================================================================
-// SOL EL KONUM & ANİMASYON GÜNCELLEME
+// SOL EL KONUM & ANİMASYON GÜNCELLEME (GERÇEK IMPALA DİREKSİYONUNA HİZALI)
 // =========================================================================
 const restLocalPos = new THREE.Vector3();
-const smokeTargetPos = new THREE.Vector3(-0.46, 1.07, 0.06);
-const drinkTargetPos = new THREE.Vector3(-0.47, 1.05, 0.05);
+const smokeTargetPos = new THREE.Vector3(-0.38, 1.00, -0.04);
+const drinkTargetPos = new THREE.Vector3(-0.39, 0.98, -0.05);
 
 function updateLeftHandAndSmoke(dt) {
   const wheelRot = impala.steeringWheelGroup.rotation.z;
-  const rx = -0.165;
-  const ry = 0.065;
+  const tilt = impala.steerTiltX;
+  const rx = -0.185;
+  const ry = 0.070;
   const cosR = Math.cos(wheelRot);
   const sinR = Math.sin(wheelRot);
   const rotX = rx * cosR - ry * sinR;
   const rotY = rx * sinR + ry * cosR;
 
   restLocalPos.set(
-    impala.steeringWheelGroup.position.x + rotX,
-    impala.steeringWheelGroup.position.y + rotY * Math.cos(-0.32),
-    impala.steeringWheelGroup.position.z + 0.02 - rotY * Math.sin(-0.32)
+    impala.steerCenter.x + rotX,
+    impala.steerCenter.y + rotY * Math.cos(tilt),
+    impala.steerCenter.z + 0.02 - rotY * Math.sin(tilt)
   );
 
   if (handAction === 'idle') {
     impala.leftHandRig.position.copy(restLocalPos);
-    impala.leftHandRig.rotation.set(-0.32, 0, wheelRot - 0.45);
-    impala.cigEmberMat.color.setHex(0xff4810);
-    impala.cigLight.intensity = 0.35;
+    impala.leftHandRig.rotation.set(tilt, 0, wheelRot - 0.45);
+    impala.cigEmberMat.color.setHex(0xff5212);
+    impala.cigLight.intensity = 0.4;
 
     idleSmokeTimer += dt;
     if (idleSmokeTimer > 0.32) {
       idleSmokeTimer = 0;
-      const tipPos = restLocalPos.clone().add(new THREE.Vector3(0.05, 0.06, -0.04));
+      const tipPos = restLocalPos.clone().add(new THREE.Vector3(0.05, 0.055, -0.04));
       impala.spawnSmokePuff(tipPos, 1, false);
     }
   } else if (handAction === 'smoke') {
@@ -310,18 +342,18 @@ function updateLeftHandAndSmoke(dt) {
 
     impala.leftHandRig.position.lerpVectors(restLocalPos, smokeTargetPos, smooth);
     impala.leftHandRig.rotation.set(
-      THREE.MathUtils.lerp(-0.32, 0.42, smooth),
+      THREE.MathUtils.lerp(tilt, 0.40, smooth),
       THREE.MathUtils.lerp(0, 0.48, smooth),
       THREE.MathUtils.lerp(wheelRot - 0.45, -0.15, smooth)
     );
 
     const inhaling = t >= 0.3 && t <= 0.65;
-    impala.cigEmberMat.color.setHex(inhaling ? 0xffaa28 : 0xff4810);
-    impala.cigLight.intensity = inhaling ? 1.4 : 0.35;
+    impala.cigEmberMat.color.setHex(inhaling ? 0xffb030 : 0xff5212);
+    impala.cigLight.intensity = inhaling ? 1.5 : 0.4;
 
     if (!smokeExhaled && t >= 0.65) {
       smokeExhaled = true;
-      impala.spawnSmokePuff(new THREE.Vector3(-0.44, 1.12, 0.05), 8, true);
+      impala.spawnSmokePuff(new THREE.Vector3(-0.36, 1.04, -0.04), 8, true);
     }
 
     if (t >= 1) {
@@ -340,9 +372,9 @@ function updateLeftHandAndSmoke(dt) {
     const smooth = blend * blend * (3 - 2 * blend);
 
     impala.leftHandRig.position.lerpVectors(restLocalPos, drinkTargetPos, smooth);
-    const tilt = t >= 0.30 && t <= 0.72 ? Math.sin(((t - 0.30) / 0.42) * Math.PI) * 0.95 : 0;
+    const tiltDrink = t >= 0.30 && t <= 0.72 ? Math.sin(((t - 0.30) / 0.42) * Math.PI) * 0.95 : 0;
     impala.leftHandRig.rotation.set(
-      THREE.MathUtils.lerp(-0.32, 0.35, smooth) + tilt,
+      THREE.MathUtils.lerp(tilt, 0.35, smooth) + tiltDrink,
       THREE.MathUtils.lerp(0, 0.28, smooth),
       THREE.MathUtils.lerp(wheelRot - 0.45, -0.25, smooth)
     );
@@ -382,16 +414,16 @@ function animate() {
     world.update(dt, 10, elapsed);
     const angle = elapsed * 0.28;
     camera.position.set(
-      physics.state.x + Math.sin(angle) * 5.6,
-      1.65 + Math.sin(elapsed * 0.6) * 0.15,
-      Math.cos(angle) * 5.6
+      physics.state.x + Math.sin(angle) * 5.8,
+      1.65 + Math.sin(elapsed * 0.6) * 0.14,
+      Math.cos(angle) * 5.8
     );
-    camera.lookAt(physics.state.x, 0.95, -0.3);
+    camera.lookAt(physics.state.x, 0.88, -0.2);
     composer.render();
     return;
   }
 
-  // --- 1. ARCADE CAR PHYSICS STEP (Tork Eğrisi, 4 Vites, Drift, Süspansiyon) ---
+  // --- 1. ARCADE CAR PHYSICS STEP ---
   const drunkSway = drunkLevel > 0.15 ? Math.sin(elapsed * 1.9) * drunkLevel * 0.45 : 0;
   drunkLevel = Math.max(0, drunkLevel - dt * 0.025);
 
@@ -409,7 +441,6 @@ function animate() {
 
   distanceMeters += phys.speedMps * dt;
 
-  // Drift sırasında yola lastik izi (skidmarks) bırak
   if (phys.isDrifting) {
     skidSpawnTimer += dt;
     if (skidSpawnTimer >= 0.035) {
@@ -418,34 +449,24 @@ function animate() {
     }
   }
 
-  // --- 2. ARABA KONUMU & YAY-AMORTİSÖR SÜSPANSİYON (PITCH + ROLL + DRIFT YAW) ---
+  // --- 2. ARABA KONUMU & SÜSPANSİYON ---
   impala.root.position.x = phys.x;
   impala.root.rotation.y = phys.driftAngle;
   impala.bodyGroup.rotation.x = phys.pitch;
   impala.bodyGroup.rotation.z = phys.roll;
 
-  const boostVib = phys.turboActive ? 0.0055 : 0;
+  const boostVib = phys.turboActive ? 0.005 : 0;
   const vib =
-    (Math.sin(elapsed * 42) * (0.002 + boostVib) + Math.cos(elapsed * 27) * 0.0015) *
+    (Math.sin(elapsed * 42) * (0.0018 + boostVib) + Math.cos(elapsed * 27) * 0.0014) *
     (0.4 + phys.speedMps / 78);
   impala.bodyGroup.position.y = vib;
 
-  // --- 3. İÇ MEKAN, SOL EL (SİGARA/VİSKİ), SİLECEKLER & GHOST RIDER ALEVLERİ ---
-  impala.steeringWheelGroup.rotation.z = phys.steerAngle * 0.78;
+  // --- 3. GERÇEK DİREKSİYON, SOL EL & GHOST RIDER ALEVLERİ ---
+  impala.setSteeringAngle(phys.steerAngle * 0.78);
   updateLeftHandAndSmoke(dt);
 
   const speedRatio = Math.min(1, phys.speedMps / 78);
-  impala.speedNeedlePivot.rotation.z = 2.1 - speedRatio * 4.3;
-  impala.rpmNeedlePivot.rotation.z = 2.1 - phys.rpm * 4.1;
 
-  // Silecekler
-  const wiperWave = Math.sin(elapsed * 1.4);
-  const wiperAngle = wiperWave > 0.2 ? (wiperWave - 0.2) * 1.35 : 0;
-  for (const w of impala.wipers) {
-    w.rotation.z = wiperAngle;
-  }
-
-  // Sallanan zincir haç
   const steerEff = Math.min(1, phys.speedMps / 8);
   const charmForce = -charmAngle * 22 - phys.steerAngle * 5.2 * steerEff;
   charmVel += charmForce * dt;
@@ -453,7 +474,6 @@ function animate() {
   charmAngle += charmVel * dt;
   impala.charmPivot.rotation.z = charmAngle;
 
-  // Ghost Rider GPU alevleri
   impala.updateGhostRiderFlames(elapsed, phys.turboActive);
   impala.skullGroup.rotation.y = phys.steerAngle * 0.24;
 
@@ -465,10 +485,6 @@ function animate() {
   }
   impala.turboLight.intensity = phys.turboActive ? 6.5 + Math.random() * 2.5 : 0;
 
-  for (const w of impala.wheels) {
-    w.rotation.x -= phys.speedMps * dt * 2.4;
-  }
-
   // --- 4. FARLAR, VOLUMETRİK SHADER HÜZMESİ & PARANORMAL TİTREME ---
   let flickerMult = 1;
   if (headlightFlickerTimer > 0) {
@@ -476,8 +492,8 @@ function animate() {
     flickerMult = Math.sin(elapsed * 46) > -0.25 ? 0.12 : 1.15;
   }
 
-  const baseIntensity = headlightMode === 2 ? 38 : headlightMode === 1 ? 24 : 0;
-  const baseDist = headlightMode === 2 ? 165 : headlightMode === 1 ? 110 : 1;
+  const baseIntensity = headlightMode === 2 ? 40 : headlightMode === 1 ? 26 : 0;
+  const baseDist = headlightMode === 2 ? 170 : headlightMode === 1 ? 115 : 1;
   impala.headlights.forEach((hl) => {
     hl.intensity = baseIntensity * flickerMult;
     hl.distance = baseDist;
@@ -486,29 +502,26 @@ function animate() {
     beam.visible = headlightMode !== 0 && flickerMult > 0.4;
     beam.scale.set(1, headlightMode === 2 ? 1.42 : 1, 1);
   });
-  impala.roadFillLight.intensity = (headlightMode === 0 ? 0 : 2.6) * flickerMult;
-  impala.headlightMat.color.setHex(
-    headlightMode === 0 || flickerMult < 0.5 ? 0x332c20 : 0xfff0d0
-  );
+  impala.roadFillLight.intensity = (headlightMode === 0 ? 0 : 2.8) * flickerMult;
+  impala.setHeadlightEmissive(headlightMode !== 0 && flickerMult >= 0.5);
 
   // --- 5. DÜNYA, PARANORMAL OLAYLAR & SES ---
   world.update(dt, phys.speedMps, elapsed);
   entities.update(dt, phys.speedMps, phys.x);
   audio.update(dt, speedRatio, phys.turboActive, phys.rpm, phys.isDrifting);
 
-  // --- 6. KAMERA, DİNAMİK FOV & POST-PROCESSING SHADER UNIFORMLARI ---
+  // --- 6. KAMERA (GERÇEK 1967 IMPALA GLB ÖLÇÜLERİNE HİZALI!) ---
   const targetFov = phys.turboActive ? 83 : 64 + Math.min(1, phys.speedMps / 50) * 5;
   if (Math.abs(camera.fov - targetFov) > 0.05) {
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
     camera.updateProjectionMatrix();
   }
 
-  // Turbo Radial Motion Blur + Bloom şiddeti
   const targetBlur = phys.turboActive ? 1.0 : Math.max(0, (phys.speedMps - 45) / 35) * 0.45;
   blurSmooth += (targetBlur - blurSmooth) * Math.min(1, dt * 6);
   cinematicPass.uniforms.uBlurStrength.value = blurSmooth;
   cinematicPass.uniforms.uDrunkAmount.value = drunkLevel;
-  bloomPass.strength = phys.turboActive ? 0.78 : 0.55;
+  bloomPass.strength = phys.turboActive ? 0.78 : 0.52;
 
   if (shakeIntensity > 0) {
     shakeIntensity = Math.max(0, shakeIntensity - dt * 0.65);
@@ -521,26 +534,29 @@ function animate() {
   const drunkRoll = drunkLevel > 0.15 ? Math.sin(elapsed * 1.4) * drunkLevel * 0.045 : 0;
 
   if (cameraMode === 0) {
+    // 1. ŞAHIS KOKPİT — Gerçek GLB sürücü gözü (DonutDrive_LP + Desktop_LP + FrontGlass_LP arkası)
     impala.driverGroup.visible = false;
     camera.position.set(
-      phys.x - 0.44 + shakeX * 0.4,
-      1.18 + vib + shakeY * 0.4,
-      0.24
+      phys.x - 0.36 + shakeX * 0.35,
+      1.08 + vib + shakeY * 0.35,
+      0.14
     );
-    camera.lookAt(phys.x - 0.44 - phys.steerAngle * 0.48, 1.05 + phys.pitch * 4, -24);
+    camera.lookAt(phys.x - 0.36 - phys.steerAngle * 0.48, 0.96 + phys.pitch * 3.8, -24);
     camera.rotation.z += drunkRoll + phys.roll * 0.35;
   } else if (cameraMode === 1) {
+    // 3. ŞAHIS DIŞ TAKİP — Gerçek siyah 1967 Impala + Ghost Rider arkadan
     impala.driverGroup.visible = true;
-    const zPull = phys.turboActive ? 6.95 : 6.2;
+    const zPull = phys.turboActive ? 7.2 : 6.4;
     camera.position.lerp(
-      new THREE.Vector3(phys.x * 0.85 - phys.driftAngle * 2.2 + shakeX, 2.15 + shakeY, zPull),
+      new THREE.Vector3(phys.x * 0.85 - phys.driftAngle * 2.2 + shakeX, 2.08 + shakeY, zPull),
       Math.min(1, dt * 8)
     );
-    camera.lookAt(phys.x, 1.05, -14);
+    camera.lookAt(phys.x, 0.95, -14);
   } else {
+    // SİNEMATİK ÖN/YAN — Ön camdan alevli Ghost Rider & krom Impala ön yüzü
     impala.driverGroup.visible = true;
-    camera.position.set(phys.x - 1.95 + shakeX, 1.38 + shakeY, -3.45);
-    camera.lookAt(phys.x - 0.35, 1.15, 0.35);
+    camera.position.set(phys.x - 2.1 + shakeX, 1.32 + shakeY, -3.55);
+    camera.lookAt(phys.x - 0.30, 1.02, 0.25);
   }
 
   // --- 7. HUD GÜNCELLEMESİ ---
