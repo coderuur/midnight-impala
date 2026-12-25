@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFlameShaderMaterial, createVolumetricBeamMaterial } from './shaders.js';
 
 /**
  * Canvas dokulu gerçekçi analog gösterge (Hız veya Devir)
@@ -374,23 +375,25 @@ export function createImpala() {
   tailGlow.position.set(0, 0.65, 2.8);
   bodyGroup.add(tailGlow);
 
-  // Hellfire Turbo Egzoz Alevleri
+  // Hellfire Turbo Egzoz Alevleri (GLSL Procedural Flame Shader — URP/Flame.shader port)
   const turboFlames = [];
-  const flameOuterMat = new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true, opacity: 0.9 });
-  const flameInnerMat = new THREE.MeshBasicMaterial({ color: 0x62d4ff, transparent: true, opacity: 0.95 });
+  const exhaustFlameMat = createFlameShaderMaterial({
+    color: new THREE.Vector3(1.1, 0.78, 1.85), // Mavi-turuncu cehennem nitrosu
+    speed: 3.2,
+    flameHeight: 1.25,
+    smokeAmount: 0.12,
+  });
 
   [-0.56, 0.56].forEach((ex) => {
     const flameGroup = new THREE.Group();
-    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.35, 10), flameOuterMat);
-    outer.rotation.x = Math.PI / 2;
-    outer.position.z = 0.65;
-    flameGroup.add(outer);
-
-    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.85, 8), flameInnerMat);
-    inner.rotation.x = Math.PI / 2;
-    inner.position.z = 0.42;
-    flameGroup.add(inner);
-
+    // Çapraz iki düzlemle her açıdan hacimli görünen GPU alev jeti
+    for (let r = 0; r < 2; r++) {
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 1.55), exhaustFlameMat);
+      plane.rotation.x = Math.PI / 2;
+      plane.rotation.z = r * (Math.PI / 2);
+      plane.position.z = 0.72;
+      flameGroup.add(plane);
+    }
     flameGroup.position.set(ex, 0.34, 2.66);
     flameGroup.visible = false;
     bodyGroup.add(flameGroup);
@@ -866,31 +869,40 @@ export function createImpala() {
     skullGroup.add(ember);
   });
 
-  // Ghost Rider Dinamik Alev Parçacıkları (Kafatasından ve şapka altından harıl harıl yükselen ateş!)
-  const skullFlames = [];
-  const flameColors = [0xffee55, 0xff941a, 0xff450a, 0xc91e06];
-  for (let i = 0; i < 28; i++) {
-    const fMat = new THREE.MeshBasicMaterial({
-      color: flameColors[i % flameColors.length],
-      transparent: true,
-      opacity: 0.82,
-    });
-    const fMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.036 + Math.random() * 0.028, 0), fMat);
-    const angle = Math.random() * Math.PI * 2;
-    const radius = 0.07 + Math.random() * 0.07;
-    skullGroup.add(fMesh);
-    skullFlames.push({
-      mesh: fMesh,
-      angle,
-      radius,
+  // Ghost Rider GPU Procedural Flame Shader (URP/Flame.shader port) + Yükselen Köz Kıvılcımları
+  const skullFlameShaderMat = createFlameShaderMaterial({
+    color: new THREE.Vector3(1.85, 0.82, 0.22),
+    speed: 1.85,
+    flameHeight: 1.15,
+    smokeAmount: 0.32,
+  });
+
+  // Kafatasını 3 açıdan saran akışkan GPU alev katmanları (her kameradan dolgun görünür!)
+  for (let i = 0; i < 3; i++) {
+    const fPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.52), skullFlameShaderMat);
+    fPlane.position.set(0, 0.14, 0.01);
+    fPlane.rotation.y = (i * Math.PI) / 3;
+    skullGroup.add(fPlane);
+  }
+
+  // Kafatasından uçuşan sıcak köz kıvılcımları (14 adet ince kıvılcım)
+  const skullEmbers = [];
+  const emberSparkMat = new THREE.MeshBasicMaterial({ color: 0xffae34, transparent: true, opacity: 0.9 });
+  for (let i = 0; i < 14; i++) {
+    const sp = new THREE.Mesh(new THREE.SphereGeometry(0.011, 5, 5), emberSparkMat.clone());
+    skullGroup.add(sp);
+    skullEmbers.push({
+      mesh: sp,
+      angle: Math.random() * Math.PI * 2,
+      radius: 0.08 + Math.random() * 0.09,
       phase: Math.random() * Math.PI * 2,
-      speed: 2.4 + Math.random() * 2.2,
-      maxH: 0.20 + Math.random() * 0.18,
+      speed: 1.9 + Math.random() * 1.8,
+      maxH: 0.34 + Math.random() * 0.26,
     });
   }
 
-  const skullFireLight = new THREE.PointLight(0xff5212, 2.2, 4.2);
-  skullFireLight.position.set(0, 0.10, -0.04);
+  const skullFireLight = new THREE.PointLight(0xff5212, 2.6, 4.8);
+  skullFireLight.position.set(0, 0.12, -0.04);
   skullGroup.add(skullFireLight);
 
   // Siyah Kovboy Şapkası
@@ -919,21 +931,27 @@ export function createImpala() {
 
   function updateGhostRiderFlames(elapsed, turboActive) {
     const boost = turboActive ? 1.55 : 1.0;
-    for (const f of skullFlames) {
-      const cycle = ((elapsed * f.speed + f.phase) % 1);
-      const r = f.radius * (1 - cycle * 0.35);
+    skullFlameShaderMat.uniforms.uTime.value = elapsed;
+    skullFlameShaderMat.uniforms.uBoost.value = boost;
+    exhaustFlameMat.uniforms.uTime.value = elapsed;
+    exhaustFlameMat.uniforms.uBoost.value = turboActive ? 1.65 : 0.0;
+    beamMat.uniforms.uTime.value = elapsed;
+
+    for (const f of skullEmbers) {
+      const cycle = (elapsed * f.speed + f.phase) % 1;
+      const r = f.radius * (1 + cycle * 0.4);
       f.mesh.position.set(
-        Math.cos(f.angle + elapsed * 1.5) * r,
-        -0.02 + cycle * f.maxH * boost,
-        Math.sin(f.angle + elapsed * 1.5) * r + cycle * 0.09 // rüzgarla hafif geriye yatar!
+        Math.cos(f.angle + elapsed * 2.1) * r,
+        0.02 + cycle * f.maxH * boost,
+        Math.sin(f.angle + elapsed * 2.1) * r + cycle * 0.16
       );
-      const s = (1 - cycle * 0.78) * boost;
-      f.mesh.scale.set(s, s * 1.35, s);
-      f.mesh.material.opacity = (1 - cycle) * 0.85;
+      const s = (1 - cycle * 0.8) * boost;
+      f.mesh.scale.setScalar(s);
+      f.mesh.material.opacity = (1 - cycle) * 0.95;
     }
     const flicker = Math.sin(elapsed * 26) * 0.35 + Math.cos(elapsed * 17) * 0.2;
-    skullFireLight.intensity = (turboActive ? 3.6 : 2.1) + flicker;
-    cabinFireGlow.intensity = (turboActive ? 1.3 : 0.7) + flicker * 0.25;
+    skullFireLight.intensity = (turboActive ? 3.8 : 2.4) + flicker;
+    cabinFireGlow.intensity = (turboActive ? 1.35 : 0.72) + flicker * 0.25;
   }
 
   // =========================================================================
@@ -965,20 +983,13 @@ export function createImpala() {
   rightHeadlight.target = rightTarget;
   car.add(rightHeadlight);
 
-  // Volumetrik Far Hüzmeleri (Sisi yaran ışık konileri)
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: 0xffdfaa,
-    transparent: true,
-    opacity: 0.055,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
+  // Volumetrik Far Hüzmeleri (GLSL Fresnel + Sis Akışı — VolumeSpotLight.shader esintili)
+  const beamMat = createVolumetricBeamMaterial();
   const headlightBeams = [];
   [-0.68, 0.68].forEach((bx) => {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 22, 18, 1, true), beamMat);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(3.2, 26, 22, 1, true), beamMat);
     cone.rotation.x = Math.PI / 2;
-    cone.position.set(bx, 0.64, -13.6);
+    cone.position.set(bx, 0.64, -15.6);
     car.add(cone);
     headlightBeams.push(cone);
   });

@@ -25,6 +25,9 @@ export function createAudioEngine() {
   let turboOsc = null;
   let turboGain = null;
 
+  // Drift lastik kayma sesi düğümleri
+  let skidGain = null;
+
   // Rüzgar düğümleri
   let windGain = null;
   let windFilter = null;
@@ -125,6 +128,21 @@ export function createAudioEngine() {
     windFilter.connect(windGain);
     windGain.connect(ctx.destination);
     windSrc.start();
+
+    // --- 2B. DRİFT LASTİK KAYMA SESİ ---
+    const skidSrc = ctx.createBufferSource();
+    skidSrc.buffer = noiseBuffer;
+    skidSrc.loop = true;
+    const skidBand = ctx.createBiquadFilter();
+    skidBand.type = 'bandpass';
+    skidBand.frequency.value = 1480;
+    skidBand.Q.value = 4.2;
+    skidGain = ctx.createGain();
+    skidGain.gain.value = 0.0001;
+    skidSrc.connect(skidBand);
+    skidBand.connect(skidGain);
+    skidGain.connect(ctx.destination);
+    skidSrc.start();
 
     // --- 3. KLASİK ARABA RADYOSU (Sıcak, net ve güçlü hoparlör EQ) ---
     const hp = ctx.createBiquadFilter();
@@ -436,7 +454,7 @@ export function createAudioEngine() {
     });
   }
 
-  function update(dt, speedRatio, turboActive = false) {
+  function update(dt, speedRatio, turboActive = false, rpm = null, isDrifting = false) {
     if (!ctx || !started) return;
     const now = ctx.currentTime;
 
@@ -449,17 +467,23 @@ export function createAudioEngine() {
       }
     }
 
-    // V8 Motor devri + Turbo kükremesi
-    const turboBoostFreq = turboActive ? 28 : 0;
-    const baseFreq = 34 + speedRatio * 78 + turboBoostFreq;
-    engineOsc1.frequency.setTargetAtTime(baseFreq, now, 0.06);
-    engineOsc2.frequency.setTargetAtTime(baseFreq * 1.98, now, 0.06);
-    engineFilter.frequency.setTargetAtTime(140 + speedRatio * 320 + (turboActive ? 240 : 0), now, 0.08);
-    engineGain.gain.setTargetAtTime(0.048 + speedRatio * 0.045 + (turboActive ? 0.045 : 0), now, 0.08);
+    // V8 Motor devri (4 vitesli şanzıman RPM'inden beslenir!)
+    const effectiveRpm = rpm !== null ? rpm : speedRatio;
+    const turboBoostFreq = turboActive ? 26 : 0;
+    const baseFreq = 32 + effectiveRpm * 82 + turboBoostFreq;
+    engineOsc1.frequency.setTargetAtTime(baseFreq, now, 0.05);
+    engineOsc2.frequency.setTargetAtTime(baseFreq * 1.98, now, 0.05);
+    engineFilter.frequency.setTargetAtTime(140 + effectiveRpm * 340 + (turboActive ? 240 : 0), now, 0.07);
+    engineGain.gain.setTargetAtTime(0.045 + effectiveRpm * 0.048 + (turboActive ? 0.042 : 0), now, 0.07);
 
     // Turbo supercharger ıslığı
     turboOsc.frequency.setTargetAtTime(340 + speedRatio * 480 + (turboActive ? 260 : 0), now, 0.08);
     turboGain.gain.setTargetAtTime(turboActive ? 0.065 : 0.0001, now, 0.08);
+
+    // Drift lastik kayma sesi
+    if (skidGain) {
+      skidGain.gain.setTargetAtTime(isDrifting ? 0.055 : 0.0001, now, 0.08);
+    }
 
     // Rüzgar sesi
     windGain.gain.setTargetAtTime(0.008 + speedRatio * 0.05 + (turboActive ? 0.04 : 0), now, 0.1);

@@ -1,17 +1,20 @@
 # MIDNIGHT IMPALA '67
 
-Siyah 1967 Chevrolet Impala ile karanlık bir gece yolunda alevli kovboy şapkalı Ghost Rider sürücüsü olarak ilerlediğin, çalışan klasik araba radyolu, dinamik gölgelendirmeli ve paranormal olaylı 3D gece sürüş oyunu.
+Siyah 1967 Chevrolet Impala ile karanlık bir gece yolunda alevli kovboy şapkalı Ghost Rider sürücüsü olarak ilerlediğin, özel GLSL shader'lı, Arcade Car Physics tabanlı ve paranormal olaylı 3D gece sürüş oyunu.
 
 ## Özellikler
-- **Ghost Rider Sürücü**: Alevli kurukafa, siyah kovboy şapkası, zincirli deri ceket ve canlı ateş parçacıkları.
-- **Detaylı Siyah 1967 Chevrolet Impala & Kokpit**: Gerçek rakamlı analog göstergeler, direksiyonda iskelet eller, sol elde sigara (`F`) ve viski şişesi (`G`) içme animasyonları, küllük, vites kolu, dikiz aynasında alevli yansıma, volumetrik far hüzmeleri ve egzoz alevli Hellfire Turbo (`SHIFT`).
-- **Karanlık Gece Dünyası & Gölgelendirme**: Islak gece asfaltı (bump/roughness dokulu), dinamik gölgeler, dolunay, yoğun sis, telefon direkleri & sarkan teller, yol korkulukları, ölü ağaçlar, titreyen sokak lambaları, mezarlıklar ve kilise siluetleri.
-- **4 Kanallı Klasik Delco Radyo + V8 Motor Sesi**: Tamamen Web Audio API ile gerçek zamanlı üretilen V8 motor, turbo ıslığı, sigara/içki sesleri ve 4 farklı radyo kanalı.
-- **6 Paranormal Olay**: Yolda beliren hayalet siluet, kuzgun sürüsü, kanlı ay & ani sis, hayalet otostopçu, ters yönden gelen hayalet araba ve asfalttan yükselen gölge sütunları.
+- **Ghost Rider & GPU Alev Shader'ı**: `URP/Flame.shader` tekniğinden GLSL'e uyarlanan Simplex-FBM prosedürel alev shader'ı, yükselen köz kıvılcımları, siyah kovboy şapkası ve zincirli deri ceket.
+- **Arcade Car Physics (`Saarg/Arcade_Car_Physics` MIT uyarlaması)**: V8 motor tork eğrisi, 4 ileri şanzıman & canlı RPM, yay-amortisör süspansiyon (gazda burun kalkması, frende dalma, virajda yatma), drift & el freni (`X`), yolda lastik izleri (skidmarks) ve Hellfire Turbo (`SHIFT`).
+- **Özel GLSL Shader'lar & HDR Post-Processing (`Unity3D-CG-programming` uyarlamaları)**:
+  - `clouds2D.shader` tabanlı hareketli gece fırtına bulutları gökyüzü kubbesi (Kanlı Ay'da kızıla döner).
+  - `VolumeSpotLight.shader` esintili Fresnel + sis akışlı hacimsel far hüzmeleri.
+  - `EffectComposer` + `UnrealBloomPass` (HDR ışık taşması) + `radial_blur_2k18` tabanlı Turbo Radial Motion Blur, Chromatic Aberration ve sinematik film greni.
+- **Detaylı Siyah 1967 Impala Kokpiti & Sol El Etkileşimleri**: Gerçek rakamlı analog göstergeler, direksiyonda iskelet eller, sol elde sigara (`F`) + 3D duman üfleme ve viski şişesi (`G`) içme animasyonları, çalışan silecekler, dikiz aynasında alevli yansıma.
+- **4 Kanallı Klasik Delco Radyo + V8 Motor Sesi**: 4 vitesli RPM'e bağlı V8 motor, supercharger ıslığı, drift lastik sesi, sigara/içki ses efektleri ve 4 çalışan radyo istasyonu.
 
 ## Çalıştırma
 ```bash
 npm install
 npm run dev
 ```
-veya Windows'ta doğrudan masaüstü kısayolundan açın.
+veya canlı sürüm: https://coderuur.github.io/midnight-impala/

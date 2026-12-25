@@ -37,7 +37,7 @@
           <div class="ctrl-item"><kbd>R</kbd> <span>Radyo Kanalı</span></div>
           <div class="ctrl-item"><kbd>C</kbd> <span>Kokpit / Dış Kamera</span></div>
           <div class="ctrl-item"><kbd>H</kbd> <span>Uzun / Kısa Far</span></div>
-          <div class="ctrl-item"><kbd>SPACE</kbd> <span>Korna</span></div>
+          <div class="ctrl-item"><kbd>X</kbd> <span>Drift / El Freni</span></div>
         </div>
 
         <button id="start-btn">KONTAĞI ÇEVİR</button>
@@ -66,8 +66,11 @@
       <div class="hud-bottom">
         <div class="left-cluster">
           <div class="speed-cluster">
-            <div class="speed-num" id="speed-val">0</div>
-            <div class="speed-unit">KM/H</div>
+            <div class="speed-top-row">
+              <div class="speed-num" id="speed-val">0</div>
+              <div class="gear-badge" id="gear-val">G1</div>
+            </div>
+            <div class="speed-unit">KM/H <span id="drift-badge" class="drift-badge">DRIFT</span></div>
             <div class="turbo-wrap">
               <div class="turbo-label"><span>TURBO [SHIFT]</span><span id="turbo-pct">100%</span></div>
               <div class="turbo-bar"><div class="turbo-fill" id="turbo-fill"></div></div>

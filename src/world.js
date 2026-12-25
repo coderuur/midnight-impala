@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createNightCloudsSkyMaterial } from './shaders.js';
 
 /**
  * Karanlık Gece Dünyası:
@@ -36,9 +37,13 @@ export function createGothicWorld(scene) {
   moonLight.shadow.camera.bottom = -28;
   scene.add(moonLight);
 
-  // --- DOLUNAY & YILDIZLAR ---
+  // --- GECE FIRTINA BULUTLARI GÖKYÜZÜ KUBBESİ (clouds2D.shader GLSL port) + DOLUNAY & YILDIZLAR ---
   const skyGroup = new THREE.Group();
   scene.add(skyGroup);
+
+  const skyCloudMat = createNightCloudsSkyMaterial();
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(240, 32, 20), skyCloudMat);
+  skyGroup.add(skyDome);
 
   const moonMat = new THREE.MeshBasicMaterial({ color: 0xdce4f2, fog: false });
   const moon = new THREE.Mesh(new THREE.CircleGeometry(14, 32), moonMat);
@@ -417,17 +422,66 @@ export function createGothicWorld(scene) {
   );
   scene.add(rainParticles);
 
+  // --- DRİFT LASTİK İZLERİ (Arcade_Car_Physics TrailEmitter esintili Skidmarks) ---
+  const skidMarks = [];
+  const skidGroup = new THREE.Group();
+  scene.add(skidGroup);
+  const skidGeo = new THREE.PlaneGeometry(0.26, 1.35);
+  const skidMat = new THREE.MeshBasicMaterial({
+    color: 0x050507,
+    transparent: true,
+    opacity: 0.68,
+    depthWrite: false,
+  });
+  for (let i = 0; i < 90; i++) {
+    const m = new THREE.Mesh(skidGeo, skidMat.clone());
+    m.rotation.x = -Math.PI / 2;
+    m.visible = false;
+    skidGroup.add(m);
+    skidMarks.push({ mesh: m, age: 0 });
+  }
+  let skidCursor = 0;
+
+  function addSkidMark(carX, driftAngle) {
+    [-0.94, 0.94].forEach((offsetX) => {
+      const slot = skidMarks[skidCursor];
+      skidCursor = (skidCursor + 1) % skidMarks.length;
+      slot.mesh.visible = true;
+      slot.mesh.position.set(carX + offsetX, 0.015, 1.48);
+      slot.mesh.rotation.z = driftAngle;
+      slot.mesh.material.opacity = 0.65;
+      slot.age = 0;
+    });
+  }
+
   let mood = 'normal';
   function setMood(newMood) {
     mood = newMood;
   }
 
+  const normalCloudColor = new THREE.Color(0x2d3a54);
+  const bloodCloudColor = new THREE.Color(0x6e181e);
+  const coldCloudColor = new THREE.Color(0x244c66);
+
   function update(dt, speedMps, elapsed) {
+    skyCloudMat.uniforms.uTime.value = elapsed;
     const offsetDelta = (speedMps * dt) / (roadLength / 24);
     roadTexture.offset.y += offsetDelta;
     roughTexture.offset.y += offsetDelta;
 
     const dz = speedMps * dt;
+
+    // Lastik izlerini yolla birlikte kaydır ve zamanla soldur
+    for (let i = 0; i < skidMarks.length; i++) {
+      const s = skidMarks[i];
+      if (!s.mesh.visible) continue;
+      s.mesh.position.z += dz;
+      s.age += dt;
+      s.mesh.material.opacity = Math.max(0, 0.65 * (1 - s.age / 2.2));
+      if (s.mesh.position.z > 22 || s.age > 2.2) {
+        s.mesh.visible = false;
+      }
+    }
     for (let i = 0; i < recycledProps.length; i++) {
       const p = recycledProps[i];
       p.position.z += dz;
@@ -473,7 +527,12 @@ export function createGothicWorld(scene) {
         ? new THREE.Color(0x9bd6f0)
         : new THREE.Color(0xdce4f2);
     moonMat.color.lerp(targetMoonColor, dt * 1.8);
+
+    const targetCloud =
+      mood === 'blood' ? bloodCloudColor : mood === 'cold' ? coldCloudColor : normalCloudColor;
+    skyCloudMat.uniforms.uCloudColor.value.lerp(targetCloud, dt * 1.8);
+    skyCloudMat.uniforms.uSkyHorizon.value.copy(fog.color);
   }
 
-  return { update, setMood };
+  return { update, setMood, addSkidMark };
 }
