@@ -93,11 +93,12 @@ export function createImpala(onLoaded, onProgress) {
 
             if (mat.name === 'Window_M' || obj.name.includes('Glass')) {
               mat.transparent = true;
-              mat.opacity = 0.24;
+              mat.opacity = 0.22;
               mat.depthWrite = false;
               mat.roughness = 0.08;
               mat.metalness = 0.15;
               obj.castShadow = false;
+              obj.renderOrder = 2;
             }
 
             if (mat.name === 'UpCar_M1') {
@@ -116,6 +117,14 @@ export function createImpala(onLoaded, onProgress) {
               bulbMat.emissiveIntensity = 3.2;
               obj.material = bulbMat;
               glbLampMaterials.push(bulbMat);
+            }
+
+            // Gerçek arka stop camları (ColorLamp_LP) kırmızı parlasın — havada asılı sahte küre yok!
+            if (obj.name.includes('ColorLamp')) {
+              const stopMat = mat.clone();
+              stopMat.emissive = new THREE.Color(0xff1414);
+              stopMat.emissiveIntensity = 2.6;
+              obj.material = stopMat;
             }
           }
         });
@@ -154,15 +163,8 @@ export function createImpala(onLoaded, onProgress) {
   loadCarModel();
 
   // =========================================================================
-  // 2. ARKA STOPLAR, EGZOZ TURBO ALEVLERİ & KOKPİT IŞIKLARI
+  // 2. ARKA STOP IŞIĞI, EGZOZ TURBO ALEVLERİ & KOKPİT IŞIKLARI
   // =========================================================================
-  const taillightMat = new THREE.MeshBasicMaterial({ color: 0xff1c1c });
-  [-0.76, -0.58, -0.40, 0.40, 0.58, 0.76].forEach((tx) => {
-    const tail = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), taillightMat);
-    tail.position.set(tx, 0.70, 2.65);
-    bodyGroup.add(tail);
-  });
-
   const tailGlow = new THREE.PointLight(0xff1a1a, 2.2, 7.5);
   tailGlow.position.set(0, 0.70, 2.95);
   bodyGroup.add(tailGlow);
@@ -299,20 +301,20 @@ export function createImpala(onLoaded, onProgress) {
   const cigLight = { intensity: 0.4 }; // Gereksiz ekstra PointLight kaldırıldı, kor Bloom ile parlar!
   leftHand.add(cigGroup);
 
-  // Sol eldeki White Horse Viski Şişesi konteyneri (ColladaLoader ile gerçek model içine oturacak!)
+  // Sol eldeki White Horse Viski Şişesi konteyneri (tam 22 cm gerçek şişe boyutu!)
   const bottleGroup = new THREE.Group();
-  bottleGroup.position.set(0.015, 0.030, -0.022);
-  bottleGroup.rotation.set(0.22, 0, 0.14);
+  bottleGroup.position.set(0.012, 0.025, -0.022);
+  bottleGroup.rotation.set(0.22, 0, 0.12);
   bottleGroup.visible = false;
   leftHand.add(bottleGroup);
 
-  // Yan koltukta/orta konsolda duran White Horse Viski Şişesi (içmiyorken burada görünür!)
+  // Yan koltukta/orta konsolda duran White Horse Viski Şişesi
   const seatBottleGroup = new THREE.Group();
-  seatBottleGroup.position.set(0.18, 0.67, -0.16);
-  seatBottleGroup.rotation.set(0.08, -0.5, -0.06);
+  seatBottleGroup.position.set(0.22, 0.61, -0.08);
+  seatBottleGroup.rotation.set(0.06, -0.45, -0.04);
   bodyGroup.add(seatBottleGroup);
 
-  // --- GERÇEK 3D WHITE HORSE VİSKİ ŞİŞESİNİ YÜKLE (ColladaLoader) ---
+  // --- GERÇEK 3D WHITE HORSE VİSKİ ŞİŞESİNİ YÜKLE (ColladaLoader — doğru ölçekleme!) ---
   (function loadWhiteHorseWhisky() {
     const daeLoader = new ColladaLoader();
     const wAlbedo = texLoader.load('./models/whisky/albedo.jpg');
@@ -344,7 +346,8 @@ export function createImpala(onLoaded, onProgress) {
           }
         });
 
-        // Boyutu tam 0.26 metre gerçek viski şişesi boyuna normalize et
+        // DİKKAT: ColladaLoader kendi unit ölçeğini (0.01) sceneObj.scale'e koyar;
+        // scale.setScalar ile EZMEK yerine wrapper grubunu ölçekliyoruz!
         sceneObj.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(sceneObj);
         const size = new THREE.Vector3();
@@ -353,21 +356,22 @@ export function createImpala(onLoaded, onProgress) {
         box.getCenter(center);
 
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const normScale = 0.26 / maxDim;
+        const handScale = 0.22 / maxDim; // Elde 22 cm gerçekçi viski şişesi!
+        const seatScale = 0.25 / maxDim; // Koltukta 25 cm gerçekçi şişe!
 
         const wrapHand = new THREE.Group();
         const handModel = sceneObj.clone();
-        handModel.scale.setScalar(normScale);
-        handModel.position.set(-center.x * normScale, -center.y * normScale + 0.03, -center.z * normScale);
+        handModel.position.set(-center.x, -center.y, -center.z);
         wrapHand.add(handModel);
+        wrapHand.scale.setScalar(handScale);
+        wrapHand.position.y = 0.04;
         bottleGroup.add(wrapHand);
 
-        // Yan koltukta duran kopya
         const wrapSeat = new THREE.Group();
         const seatModel = sceneObj.clone();
-        seatModel.scale.setScalar(normScale * 1.05);
-        seatModel.position.set(-center.x * normScale, -box.min.y * normScale, -center.z * normScale);
+        seatModel.position.set(-center.x, -box.min.y, -center.z);
         wrapSeat.add(seatModel);
+        wrapSeat.scale.setScalar(seatScale);
         seatBottleGroup.add(wrapSeat);
       },
       undefined,
@@ -377,8 +381,7 @@ export function createImpala(onLoaded, onProgress) {
 
   // --- GERÇEK 3D SİGARA PAKETİNİ ÖN GÖĞÜS ÜSTÜNE YÜKLE (FBXLoader) ---
   const cigPackMount = new THREE.Group();
-  // Impala ön göğüs (Desktop_LP) üstü — kokpit kamerasından sağ-önde net görünür!
-  cigPackMount.position.set(-0.04, 0.905, -0.56);
+  cigPackMount.position.set(-0.02, 0.89, -0.58);
   cigPackMount.rotation.set(0, -0.45, 0);
   bodyGroup.add(cigPackMount);
 
@@ -404,7 +407,7 @@ export function createImpala(onLoaded, onProgress) {
       plastic: new THREE.MeshPhysicalMaterial({
         color: 0xffffff,
         transparent: true,
-        opacity: 0.18,
+        opacity: 0.16,
         roughness: 0.1,
         depthWrite: false,
       }),
@@ -415,8 +418,8 @@ export function createImpala(onLoaded, onProgress) {
       (fbx) => {
         fbx.traverse((o) => {
           if (o.isMesh) {
-            // Paketin içinde görünmeyen fazlalık 16 sigarayı gizle ve geometrisini serbest bırak (büyük FPS & VRAM kazancı!)
-            if (o.name.match(/^pCylinder([5-9]|1[0-9]|20)$/)) {
+            // Paketten uzakta uçan tek sigarayı ve içteki görünmeyen 16 sigarayı gizle
+            if (o.name === 'cigarettepCylinder1' || o.name.match(/^pCylinder([5-9]|1[0-9]|20)$/)) {
               o.visible = false;
               o.geometry?.dispose();
               return;
@@ -429,17 +432,22 @@ export function createImpala(onLoaded, onProgress) {
         });
 
         fbx.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(fbx);
+        const box = new THREE.Box3();
+        fbx.traverse((o) => {
+          if (o.isMesh && o.visible) box.expandByObject(o);
+        });
         const size = new THREE.Vector3();
         const center = new THREE.Vector3();
         box.getSize(size);
         box.getCenter(center);
 
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const s = 0.13 / maxDim; // ~13cm gerçekçi sigara paketi + yanında duran sigara
-        fbx.scale.setScalar(s);
-        fbx.position.set(-center.x * s, -box.min.y * s, -center.z * s);
-        cigPackMount.add(fbx);
+        const s = 0.095 / maxDim; // ~9.5 cm gerçek sigara paketi boyutu
+        const wrapCig = new THREE.Group();
+        fbx.position.set(-center.x, -box.min.y, -center.z);
+        wrapCig.add(fbx);
+        wrapCig.scale.setScalar(s);
+        cigPackMount.add(wrapCig);
       },
       undefined,
       (err) => console.warn('Cigarette FBX yüklenemedi:', err)
@@ -525,6 +533,7 @@ export function createImpala(onLoaded, onProgress) {
     const fPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.46), skullFlameShaderMat);
     fPlane.position.set(0, 0.12, 0.01);
     fPlane.rotation.y = (i * Math.PI) / 3;
+    fPlane.renderOrder = 3;
     skullGroup.add(fPlane);
   }
 
@@ -622,9 +631,15 @@ export function createImpala(onLoaded, onProgress) {
         fbx.traverse((o) => {
           if (o.isBone) bones[o.name] = o;
           if (o.isMesh) {
-            o.castShadow = true;
+            // Elindeki 2.3 metrelik sallanan zincir silahı arabadan dışarı taşmasın diye gizle
+            // (ceketin üstündeki çapraz zincirler GhostRider_Classic_Mesh içinde zaten duruyor!)
+            if (o.name.includes('Prop_GhostRider_Chain')) {
+              o.visible = false;
+              return;
+            }
+            o.castShadow = false;
             o.receiveShadow = true;
-            o.frustumCulled = false; // SkinnedMesh kemik pozu değişince kaybolmasın!
+            o.frustumCulled = false;
 
             const mapMat = (m) => {
               const n = m?.name || '';
