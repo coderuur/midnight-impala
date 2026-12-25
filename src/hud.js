@@ -115,6 +115,10 @@ export function createHud(callbacks = {}) {
     hudRoot.classList.remove('hidden');
   }
 
+  function hide() {
+    hudRoot.classList.add('hidden');
+  }
+
   function showBanner(message) {
     eventText.textContent = message;
     eventBanner.classList.remove('hidden');
@@ -296,6 +300,7 @@ export function createHud(callbacks = {}) {
 
   return {
     show,
+    hide,
     showBanner,
     hideBanner,
     update,

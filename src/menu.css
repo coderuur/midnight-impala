@@ -1,0 +1,509 @@
+/* ==========================================================================
+   MIDNIGHT IMPALA '67 — Classic PC Game Main Menu, Sub-Panels & Pause Menu
+   Left-rail layout keeping live 3D Impala + Ghost Rider clearly visible on right
+   ========================================================================== */
+
+/* Subtle Cinematic Letterbox Bars (active during menu & fly-in transition) */
+.cinema-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 5.5vh;
+  background: #030305;
+  z-index: 9;
+  pointer-events: none;
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cinema-bar.top {
+  top: 0;
+  transform: translateY(-100%);
+  border-bottom: 1px solid rgba(205, 165, 110, 0.12);
+}
+
+.cinema-bar.bottom {
+  bottom: 0;
+  transform: translateY(100%);
+  border-top: 1px solid rgba(205, 165, 110, 0.12);
+}
+
+body.cinema-bars-on .cinema-bar.top,
+body.cinema-bars-on .cinema-bar.bottom {
+  transform: translateY(0);
+}
+
+/* Main Menu & Pause Overlay Container */
+#main-menu,
+#pause-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: stretch;
+  pointer-events: auto;
+  background: linear-gradient(
+    90deg,
+    rgba(4, 4, 7, 0.94) 0%,
+    rgba(6, 6, 10, 0.78) 32%,
+    rgba(5, 5, 8, 0.28) 54%,
+    rgba(5, 5, 8, 0.0) 76%
+  );
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.55s ease;
+}
+
+#pause-menu {
+  z-index: 14;
+  background: linear-gradient(
+    90deg,
+    rgba(4, 4, 7, 0.96) 0%,
+    rgba(6, 6, 10, 0.86) 38%,
+    rgba(5, 5, 8, 0.52) 100%
+  );
+  backdrop-filter: blur(5px);
+}
+
+#main-menu.hidden,
+#pause-menu.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#main-menu.hidden .menu-rail,
+#pause-menu.hidden .menu-rail {
+  transform: translateX(-42px);
+}
+
+/* Left Classic Vertical Menu Rail */
+.menu-rail {
+  width: clamp(320px, 34vw, 460px);
+  padding: 9vh 42px 8vh 54px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.menu-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu-kicker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.28em;
+  color: #b88b58;
+}
+
+.menu-title {
+  font-family: 'Cinzel', serif;
+  font-weight: 900;
+  font-size: clamp(30px, 3.6vw, 48px);
+  line-height: 1.04;
+  letter-spacing: 0.1em;
+  color: #f4ebd8;
+  text-shadow: 0 4px 28px rgba(215, 78, 22, 0.38);
+}
+
+.menu-divider {
+  width: 78px;
+  height: 2px;
+  margin-top: 6px;
+  background: linear-gradient(90deg, #e08d42 0%, rgba(224, 141, 66, 0) 100%);
+}
+
+.menu-loading {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: opacity 0.35s ease;
+}
+
+.menu-loading.ready {
+  opacity: 0;
+  pointer-events: none;
+  height: 0;
+  margin-top: 0;
+  overflow: hidden;
+}
+
+.menu-loading-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: #d7a66e;
+}
+
+.menu-loading-bar {
+  width: 220px;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.menu-loading-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #d4521c, #f0b164);
+  transition: width 0.18s ease;
+}
+
+/* Classic Vertical Menu Options */
+.menu-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: auto 0;
+  padding: 20px 0;
+}
+
+.menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 13px 18px 13px 20px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-left: 2px solid rgba(255, 255, 255, 0.08);
+  color: #cfc6b8;
+  font-family: 'Cinzel', serif;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.16s ease,
+    border-color 0.16s ease,
+    background 0.18s ease,
+    text-shadow 0.18s ease;
+}
+
+.menu-item .item-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: #8f8679;
+  font-weight: 400;
+}
+
+.menu-item:hover:not(:disabled),
+.menu-item.focused:not(:disabled) {
+  transform: translateX(10px);
+  color: #fff4df;
+  background: linear-gradient(90deg, rgba(224, 118, 42, 0.18) 0%, rgba(224, 118, 42, 0.02) 100%);
+  border-left: 3px solid #f09544;
+  border-top-color: rgba(240, 149, 68, 0.16);
+  border-bottom-color: rgba(240, 149, 68, 0.16);
+  text-shadow: 0 0 16px rgba(255, 130, 48, 0.55);
+  outline: none;
+}
+
+.menu-item:hover:not(:disabled) .item-sub,
+.menu-item.focused:not(:disabled) .item-sub {
+  color: #f3c48e;
+}
+
+.menu-item.primary {
+  color: #f7e6c7;
+}
+
+.menu-item.hidden {
+  display: none;
+}
+
+.menu-item:disabled {
+  opacity: 0.4;
+  cursor: wait;
+}
+
+.menu-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.menu-hint {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: #7d766b;
+}
+
+.menu-toast {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #f7c782;
+  min-height: 16px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.menu-toast.visible {
+  opacity: 1;
+}
+
+/* Pause Run Summary Strip */
+.pause-summary {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.pause-stat {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(205, 175, 130, 0.16);
+  border-radius: 3px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pause-stat span:first-child {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  letter-spacing: 0.16em;
+  color: #8b8378;
+}
+
+.pause-stat span:last-child {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #efe2ca;
+}
+
+/* ==========================================================================
+   SIDE SUB-PANELS (KAYITLI OYUNLAR / ÖĞREN / KAYDET)
+   ========================================================================== */
+.menu-drawer {
+  position: fixed;
+  top: 9vh;
+  bottom: 8vh;
+  left: clamp(340px, 36vw, 480px);
+  width: min(560px, calc(100vw - clamp(360px, 38vw, 510px) - 24px));
+  z-index: 16;
+  background: linear-gradient(180deg, rgba(11, 11, 16, 0.94) 0%, rgba(6, 6, 10, 0.97) 100%);
+  border: 1px solid rgba(212, 168, 114, 0.26);
+  border-radius: 4px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s ease;
+}
+
+.menu-drawer.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-22px);
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(212, 168, 114, 0.18);
+}
+
+.drawer-title {
+  font-family: 'Cinzel', serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #f3e5cc;
+}
+
+.drawer-close {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+  color: #c8bfb2;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.drawer-close:hover {
+  border-color: #e69447;
+  color: #fff2de;
+  background: rgba(224, 118, 42, 0.2);
+}
+
+/* Save Slots List */
+.save-slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.save-slot-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(205, 175, 130, 0.16);
+  border-radius: 3px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.save-slot-card:hover {
+  border-color: rgba(238, 152, 74, 0.45);
+  background: rgba(224, 118, 42, 0.07);
+}
+
+.save-slot-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.save-slot-name {
+  font-family: 'Cinzel', serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #f0dfc2;
+}
+
+.save-slot-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  color: #a69d8f;
+}
+
+.save-slot-date {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  color: #777066;
+}
+
+.save-slot-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.slot-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  padding: 7px 12px;
+  border-radius: 2px;
+  cursor: pointer;
+  border: 1px solid rgba(235, 155, 80, 0.4);
+  background: rgba(220, 118, 42, 0.18);
+  color: #ffe3bf;
+  transition: all 0.15s ease;
+}
+
+.slot-btn:hover {
+  background: rgba(235, 125, 45, 0.36);
+  border-color: #f7b068;
+}
+
+.slot-btn.danger {
+  border-color: rgba(205, 70, 60, 0.35);
+  background: rgba(160, 42, 38, 0.16);
+  color: #efb2ad;
+}
+
+.slot-btn.danger:hover {
+  background: rgba(195, 52, 46, 0.35);
+  border-color: #e46c64;
+}
+
+/* Learn / Guide Panel */
+.learn-section-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: #d49657;
+  margin-bottom: 8px;
+}
+
+.learn-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.learn-ctrl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 3px;
+  font-size: 11.5px;
+  color: #c8bfb1;
+}
+
+.learn-ctrl kbd {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: rgba(224, 150, 78, 0.16);
+  border: 1px solid rgba(224, 150, 78, 0.38);
+  color: #f7d5a8;
+  white-space: nowrap;
+}
+
+.learn-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.learn-tip {
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border-left: 2px solid #d4823b;
+  border-radius: 2px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #b7afa2;
+}
+
+.learn-tip strong {
+  color: #f0ddc0;
+}
+
+@media (max-width: 900px) {
+  .menu-rail {
+    width: 100%;
+    padding: 36px 24px;
+  }
+  .menu-drawer {
+    left: 20px;
+    right: 20px;
+    width: auto;
+  }
+  .learn-controls-grid {
+    grid-template-columns: 1fr;
+  }
+}

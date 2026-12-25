@@ -11,6 +11,7 @@ import { createAudioEngine, RADIO_STATIONS } from './audio.js';
 import { createCarPhysics } from './carPhysics.js';
 import { CinematicPostShader } from './shaders.js';
 import { createHud } from './hud.js';
+import { createMenuSystem } from './menu.js';
 
 // =========================================================================
 // RENDERER (GÖLGELENDİRME + GECE IBL YANSIMA + HDR POST-PROCESSING)
@@ -75,28 +76,36 @@ composer.addPass(cinematicPass);
 let highQuality = false;
 
 // =========================================================================
-// UI ELEMANLARI & MODÜLER HUD
+// UI ELEMANLARI, MODÜLER HUD & KLASİK MENÜ SİSTEMİ
 // =========================================================================
-const startScreen = document.getElementById('start-screen');
-const startBtn = document.getElementById('start-btn');
 const paranormalOverlay = document.getElementById('paranormal-overlay');
 const turboOverlay = document.getElementById('turbo-overlay');
 const drunkOverlay = document.getElementById('drunk-overlay');
 
-startBtn.disabled = true;
-startBtn.textContent = 'IMPALA YÜKLENİYOR... 0%';
-
 let modelReady = false;
+// Oyun durum makinesi: 'menu' | 'transition_in' | 'playing' | 'paused' | 'transition_out'
+let gameState = 'menu';
+
 const world = createGothicWorld(scene);
 const physics = createCarPhysics();
+
+const menu = createMenuSystem({
+  onStartNew: () => beginDriveTransition(null),
+  onLoadSave: (saveData) => beginDriveTransition(saveData),
+  onResume: resumeFromPause,
+  onReturnToMain: returnToMainMenu,
+  onToggleQuality: toggleQuality,
+  onToggleFullscreen: toggleFullscreen,
+  getSnapshot: getCurrentRunSnapshot,
+});
+
 const impala = createImpala(
   () => {
     modelReady = true;
-    startBtn.disabled = false;
-    startBtn.textContent = 'KONTAĞI ÇEVİR';
+    menu.setModelReady();
   },
   (pct) => {
-    if (!modelReady) startBtn.textContent = `IMPALA YÜKLENİYOR... ${pct}%`;
+    if (!modelReady) menu.setLoadingProgress(pct);
   }
 );
 impala.setEnvMap(nightEnvMap);
@@ -104,13 +113,12 @@ impala.root.position.set(physics.state.x, 0, 0);
 scene.add(impala.root);
 
 const audio = createAudioEngine();
-// Sayfa açılır açılmaz 8 V8 WAV sesini arka planda indir -> KONTAĞI ÇEVİR anında 0ms marş!
+// Sayfa açılır açılmaz 8 V8 WAV sesini arka planda indir -> BAŞLA anında 0ms marş!
 audio.preload();
 
 // =========================================================================
-// OYUN DURUMU
+// OYUN DURUMU & SİNEMATİK KAMERA GEÇİŞ DEĞİŞKENLERİ
 // =========================================================================
-let gameStarted = false;
 let engineRunning = true;
 let distanceMeters = 0;
 let charmAngle = 0;
@@ -125,6 +133,58 @@ const CAMERA_NAMES = ['KOKPİT', 'DIŞ TAKİP', 'KAPUT', 'SİNEMATİK'];
 let headlightMode = 1;
 let headlightFlickerTimer = 0;
 let shakeIntensity = 0;
+
+// Sinematik geçiş zamanlayıcı & Bezier noktaları (sıfır per-frame allocation!)
+let transitionTime = 0;
+const TRANSITION_IN_DUR = 1.85;
+const TRANSITION_OUT_DUR = 1.15;
+const transStartPos = new THREE.Vector3();
+const transMidPos = new THREE.Vector3();
+const transEndPos = new THREE.Vector3();
+const transStartLook = new THREE.Vector3();
+const transMidLook = new THREE.Vector3();
+const transEndLook = new THREE.Vector3();
+const tmpCamPos = new THREE.Vector3();
+const tmpCamLook = new THREE.Vector3();
+const showroomPos = new THREE.Vector3();
+const showroomLook = new THREE.Vector3();
+
+function smootherstep(t) {
+  const c = THREE.MathUtils.clamp(t, 0, 1);
+  return c * c * c * (c * (c * 6 - 15) + 10);
+}
+
+function quadBezier(out, p0, p1, p2, s) {
+  const inv = 1 - s;
+  out.x = inv * inv * p0.x + 2 * inv * s * p1.x + s * s * p2.x;
+  out.y = inv * inv * p0.y + 2 * inv * s * p1.y + s * s * p2.y;
+  out.z = inv * inv * p0.z + 2 * inv * s * p1.z + s * s * p2.z;
+  return out;
+}
+
+function computeShowroomCamera(elapsed) {
+  const cx = physics.state.x;
+  // Ön-sol 3/4 açı: Impala'nın farları, ızgarası + Ghost Rider'ın alevli kafası & şapkası sağ %62'de net görünür!
+  showroomPos.set(
+    cx - 2.65 + Math.sin(elapsed * 0.22) * 0.52,
+    1.44 + Math.sin(elapsed * 0.45) * 0.05,
+    -4.45 + Math.cos(elapsed * 0.22) * 0.35
+  );
+  showroomLook.set(cx - 1.05, 0.88, -0.10);
+}
+
+function getCurrentRunSnapshot() {
+  return {
+    distanceMeters,
+    speedKmh: physics.state.speedKmh,
+    carX: physics.state.x,
+    radioChannel: audio.getCurrentChannel(),
+    headlightMode,
+    cameraMode,
+    cigPuffsLeft,
+    engineRunning,
+  };
+}
 
 const MAX_CIG_PUFFS = 8;
 let cigPuffsLeft = MAX_CIG_PUFFS;
@@ -149,7 +209,7 @@ const keys = {};
 
 const hud = createHud({
   onSelectRadio: (ch) => {
-    if (gameStarted) selectRadioChannel(ch);
+    if (gameState === 'playing') selectRadioChannel(ch);
   },
   onSmoke: triggerSmoke,
   onDrink: triggerDrink,
@@ -187,7 +247,7 @@ const entities = createEntitiesManager(scene, audio, world, {
 // SOL EL SİGARA (F — 8 NEFES) & VİSKİ ŞİŞESİ (G) AKSİYONLARI
 // =========================================================================
 function triggerSmoke() {
-  if (!gameStarted || handAction !== 'idle') return;
+  if (gameState !== 'playing' || handAction !== 'idle') return;
 
   // Sigara bittiyse F'ye basınca paketten yeni 8 nefeslik sigara yak!
   if (cigPuffsLeft <= 0) {
@@ -208,7 +268,7 @@ function triggerSmoke() {
 }
 
 function triggerDrink() {
-  if (!gameStarted || handAction !== 'idle') return;
+  if (gameState !== 'playing' || handAction !== 'idle') return;
   handAction = 'drink';
   handActionTime = 0;
   drinkGulped = false;
@@ -243,18 +303,28 @@ function cycleCamera() {
 function toggleQuality() {
   highQuality = !highQuality;
   renderer.setPixelRatio(highQuality ? Math.min(window.devicePixelRatio, 1.25) : 1.0);
+  menu.setQualityLabel(highQuality);
+}
+
+function isAlreadyFullscreen() {
+  return (
+    Boolean(document.fullscreenElement) ||
+    (window.innerHeight >= screen.height - 10 && window.innerWidth >= screen.width - 10)
+  );
 }
 
 function enterFullscreen() {
+  if (isAlreadyFullscreen()) return;
   const el = document.documentElement;
-  if (!document.fullscreenElement && el.requestFullscreen) {
+  if (el.requestFullscreen) {
     el.requestFullscreen().catch(() => {});
   }
 }
 
 function toggleFullscreen() {
   if (!document.fullscreenElement) {
-    enterFullscreen();
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
   } else if (document.exitFullscreen) {
     document.exitFullscreen().catch(() => {});
   }
@@ -290,16 +360,131 @@ const hudState = {
 };
 
 // =========================================================================
-// KLAVYE & BAŞLATMA OLAYLARI
+// KLAVYE, SİNEMATİK GEÇİŞLER & ARA MENÜ (ESC) YÖNETİMİ
 // =========================================================================
+function clearMovementKeys() {
+  for (const k of Object.keys(keys)) keys[k] = false;
+}
+
+function beginDriveTransition(saveData) {
+  if (!modelReady || (gameState !== 'menu' && gameState !== 'paused')) return;
+
+  // Yeni sürüş veya kayıtlı oyun yükle
+  if (saveData) {
+    distanceMeters = saveData.distanceMeters || 0;
+    physics.state.x = THREE.MathUtils.clamp(saveData.carX ?? 2.55, -4.0, 4.0);
+    headlightMode = saveData.headlightMode ?? 1;
+    cameraMode = saveData.cameraMode ?? 0;
+    cigPuffsLeft = saveData.cigPuffsLeft ?? MAX_CIG_PUFFS;
+    engineRunning = saveData.engineRunning ?? true;
+    selectRadioChannel(saveData.radioChannel ?? 0);
+  } else {
+    distanceMeters = 0;
+    physics.state.x = 2.55;
+    physics.state.lateralVel = 0;
+    physics.state.steerAngle = 0;
+    physics.state.driftAngle = 0;
+    physics.state.turboFuel = 100;
+    headlightMode = 1;
+    cameraMode = 0;
+    cigPuffsLeft = MAX_CIG_PUFFS;
+    engineRunning = true;
+    drunkLevel = 0;
+    selectRadioChannel(0);
+  }
+
+  handAction = 'idle';
+  impala.bottleGroup.visible = false;
+  impala.setSeatBottleVisible(true);
+  impala.setCigaretteProgress(cigPuffsLeft, MAX_CIG_PUFFS);
+  impala.root.position.x = physics.state.x;
+  impala.root.rotation.y = 0;
+  physics.state.speedMps = 4;
+
+  // Tam ekranı tetikle & V8 marşını ateşle!
+  enterFullscreen();
+  audio.init();
+  audio.triggerIgnition(true);
+
+  // Sinematik kamera geçiş noktalarını hazırla (Showroom -> Sürücü Penceresi -> Kokpit Gözü)
+  const cx = physics.state.x;
+  transStartPos.copy(camera.position);
+  transMidPos.set(cx - 2.15, 1.36, -0.95);
+  transEndPos.set(cx - 0.36, 1.12, 0.11);
+
+  transStartLook.copy(showroomLook);
+  transMidLook.set(cx - 0.36, 0.88, -0.32);
+  transEndLook.set(cx - 0.36, 0.85, -12);
+
+  transitionTime = 0;
+  gameState = 'transition_in';
+  menu.hideAllMenus(true); // sinematik siyah şeritler geçiş bitene kadar kalsın
+}
+
+function openPauseMenu() {
+  if (gameState !== 'playing') return;
+  gameState = 'paused';
+  clearMovementKeys();
+  menu.autoSave(getCurrentRunSnapshot());
+  menu.showPauseMenu(getCurrentRunSnapshot());
+}
+
+function resumeFromPause() {
+  if (gameState !== 'paused') return;
+  gameState = 'playing';
+  menu.hideAllMenus(false);
+}
+
+function returnToMainMenu() {
+  if (gameState !== 'paused' && gameState !== 'playing') return;
+  clearMovementKeys();
+  hud.hide();
+  menu.hideAllMenus(true);
+  audio.triggerIgnition(false);
+  audio.setRadioChannel(-1);
+  turboOverlay.style.opacity = '0';
+  drunkOverlay.style.opacity = '0';
+  canvas.style.filter = '';
+
+  const cx = physics.state.x;
+  transStartPos.copy(camera.position);
+  transMidPos.set(cx - 2.15, 1.38, -1.1);
+  computeShowroomCamera(clock.elapsedTime);
+  transEndPos.copy(showroomPos);
+
+  transStartLook.set(cx - 0.36, 0.86, -8);
+  transMidLook.set(cx - 0.45, 0.88, -0.3);
+  transEndLook.copy(showroomLook);
+
+  transitionTime = 0;
+  gameState = 'transition_out';
+}
+
 window.addEventListener('keydown', (e) => {
   const code = e.code;
-  keys[code] = true;
 
-  if (!gameStarted) {
-    if (code === 'Enter' || code === 'Space') startGame();
+  // Menü / Ara Menü aktifken klavyeyi menüye yönlendir
+  if (gameState === 'menu' || gameState === 'paused') {
+    if (menu.handleKeyDown(code)) {
+      e.preventDefault();
+      return;
+    }
+    if (code === 'KeyM') toggleFullscreen();
     return;
   }
+
+  // Sinematik geçiş sırasında tuşları beklet
+  if (gameState === 'transition_in' || gameState === 'transition_out') {
+    return;
+  }
+
+  if (code === 'Escape' || code === 'KeyP') {
+    e.preventDefault();
+    openPauseMenu();
+    return;
+  }
+
+  keys[code] = true;
 
   if (code === 'KeyE') {
     engineRunning = !engineRunning;
@@ -327,21 +512,6 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
 });
-
-function startGame() {
-  if (gameStarted || !modelReady) return;
-  gameStarted = true;
-  engineRunning = true;
-  enterFullscreen();
-  audio.init();
-  selectRadioChannel(0);
-  // Marş (START_UP.wav) ve rölanti (IDLE) duyulsun diye hafif başla; W ile V8 kükreyerek kalkar!
-  physics.state.speedMps = 4;
-  startScreen.classList.add('fade-out');
-  hud.show();
-}
-
-startBtn.addEventListener('click', startGame);
 
 window.addEventListener('resize', () => {
   const w = window.innerWidth;
@@ -420,19 +590,96 @@ function animate() {
 
   cinematicPass.uniforms.uTime.value = elapsed;
 
-  if (!gameStarted) {
+  if (gameState === 'menu') {
+    // CANLI 3D SHOWROOM: Siyah 1967 Impala + Alevli Ghost Rider sağ tarafta gece yolunda süzülür!
     impala.setFirstPersonMode(false, false);
+    impala.setSteeringAngle(0);
     impala.updateGhostRiderFlames(elapsed, false);
-    impala.updateWheels(dt, 10, 0);
+    impala.updateWheels(dt, 9, 0);
     impala.updateDriverArms(dt, 0, 'idle', 0);
-    world.update(dt, 10, elapsed);
-    const angle = elapsed * 0.28;
-    camera.position.set(
-      physics.state.x + Math.sin(angle) * 5.8,
-      1.65 + Math.sin(elapsed * 0.6) * 0.14,
-      Math.cos(angle) * 5.8
-    );
-    camera.lookAt(physics.state.x, 0.88, -0.2);
+    impala.headlights.forEach((hl) => { hl.intensity = 28; hl.distance = 120; });
+    impala.headlightBeams.forEach((beam) => { beam.visible = true; beam.scale.set(1, 1, 1); });
+    impala.setHeadlightEmissive(true);
+    world.update(dt, 9, elapsed);
+
+    computeShowroomCamera(elapsed);
+    camera.fov = 56;
+    camera.updateProjectionMatrix();
+    camera.position.copy(showroomPos);
+    camera.lookAt(showroomLook);
+
+    if (highQuality) composer.render();
+    else renderer.render(scene, camera);
+    return;
+  }
+
+  if (gameState === 'transition_in') {
+    // SİNEMATİK KOKPİT GEÇİŞİ: Showroom'dan sürücü penceresi çevresinden kokpit içine akıcı uçuş!
+    transitionTime += dt;
+    const rawT = Math.min(1, transitionTime / TRANSITION_IN_DUR);
+    const s = smootherstep(rawT);
+
+    const enteringCockpit = s >= 0.72;
+    impala.setFirstPersonMode(enteringCockpit, false);
+    impala.setSteeringAngle(0);
+    impala.updateGhostRiderFlames(elapsed, false);
+    impala.updateWheels(dt, 9 - s * 4, 0);
+    impala.updateDriverArms(dt, 0, 'idle', 0);
+    world.update(dt, 9 - s * 4, elapsed);
+    audio.update(dt, 0.08, false, 0.22, false, { throttle: 0, brake: 0, isInterior: enteringCockpit });
+
+    quadBezier(tmpCamPos, transStartPos, transMidPos, transEndPos, s);
+    quadBezier(tmpCamLook, transStartLook, transMidLook, transEndLook, s);
+    camera.fov = THREE.MathUtils.lerp(56, 64, s);
+    camera.updateProjectionMatrix();
+    camera.position.copy(tmpCamPos);
+    camera.lookAt(tmpCamLook);
+
+    if (rawT >= 0.74) menu.setCinemaBars(false);
+
+    if (rawT >= 1) {
+      gameState = 'playing';
+      cameraJustSwitched = true;
+      hud.show();
+    }
+
+    if (highQuality) composer.render();
+    else renderer.render(scene, camera);
+    return;
+  }
+
+  if (gameState === 'transition_out') {
+    // ANA MENÜYE DÖNÜŞ GEÇİŞİ: Kokpitten akıcı biçimde dış 3/4 showroom açısına çıkış!
+    transitionTime += dt;
+    const rawT = Math.min(1, transitionTime / TRANSITION_OUT_DUR);
+    const s = smootherstep(rawT);
+
+    impala.setFirstPersonMode(s < 0.25, false);
+    impala.updateGhostRiderFlames(elapsed, false);
+    impala.updateWheels(dt, 8, 0);
+    impala.updateDriverArms(dt, 0, 'idle', 0);
+    world.update(dt, 8, elapsed);
+
+    quadBezier(tmpCamPos, transStartPos, transMidPos, transEndPos, s);
+    quadBezier(tmpCamLook, transStartLook, transMidLook, transEndLook, s);
+    camera.fov = THREE.MathUtils.lerp(64, 56, s);
+    camera.updateProjectionMatrix();
+    camera.position.copy(tmpCamPos);
+    camera.lookAt(tmpCamLook);
+
+    if (rawT >= 1) {
+      gameState = 'menu';
+      menu.showMainMenu();
+    }
+
+    if (highQuality) composer.render();
+    else renderer.render(scene, camera);
+    return;
+  }
+
+  if (gameState === 'paused') {
+    // DURAKLATILDI (ESC Ara Menü): Fizik ve olaylar donar, alevler hafifçe nefes alır!
+    impala.updateGhostRiderFlames(elapsed, false);
     if (highQuality) composer.render();
     else renderer.render(scene, camera);
     return;

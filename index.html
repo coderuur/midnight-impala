@@ -18,31 +18,114 @@
     <div id="turbo-overlay"></div>
     <div id="drunk-overlay"></div>
 
-    <!-- Start / Title Screen -->
-    <div id="start-screen">
-      <div class="title-card">
-        <div class="subtitle-top">1967 CHEVROLET IMPALA // ROUTE 666</div>
-        <h1>MIDNIGHT IMPALA</h1>
-        <p class="tagline">
-          Kovboy şapkanı düzelt, alevleri yak, V8'i ateşle.<br />
-          Bu dümdüz gece yolunda karanlığın içinden ne çıkacağı belli olmaz.
-        </p>
+    <!-- Cinematic Letterbox Bars (Menu & Transition) -->
+    <div class="cinema-bar top"></div>
+    <div class="cinema-bar bottom"></div>
 
-        <div class="controls-preview">
-          <div class="ctrl-item"><kbd>W</kbd><kbd>S</kbd> <span>Gaz / Fren</span></div>
-          <div class="ctrl-item"><kbd>A</kbd><kbd>D</kbd> <span>Direksiyon</span></div>
-          <div class="ctrl-item"><kbd>SHIFT</kbd> <span>Hellfire Turbo</span></div>
-          <div class="ctrl-item"><kbd>F</kbd> <span>Sigara İç (Sol El)</span></div>
-          <div class="ctrl-item"><kbd>G</kbd> <span>Şişe İç (Sol El)</span></div>
-          <div class="ctrl-item"><kbd>R</kbd> <span>Radyo Kanalı</span></div>
-          <div class="ctrl-item"><kbd>C</kbd> <span>Kokpit / Dış Kamera</span></div>
-          <div class="ctrl-item"><kbd>H</kbd> <span>Uzun / Kısa Far</span></div>
-          <div class="ctrl-item"><kbd>E</kbd> <span>Kontak Aç / Kapa</span></div>
+    <!-- Classic Left-Rail Main Menu (3D Impala + Ghost Rider live on right) -->
+    <div id="main-menu">
+      <div class="menu-rail">
+        <div class="menu-brand">
+          <div class="menu-kicker">1967 CHEVROLET IMPALA // ROUTE 666</div>
+          <h1 class="menu-title">MIDNIGHT<br />IMPALA</h1>
+          <div class="menu-divider"></div>
+          <div id="menu-loading" class="menu-loading">
+            <span id="menu-loading-text" class="menu-loading-text">IMPALA HAZIRLANIYOR... 0%</span>
+            <div class="menu-loading-bar"><div id="menu-loading-fill" class="menu-loading-fill"></div></div>
+          </div>
         </div>
 
-        <button id="start-btn">KONTAĞI ÇEVİR</button>
+        <nav class="menu-nav" aria-label="Ana Menü">
+          <button id="menu-continue" class="menu-item primary hidden">
+            <span>DEVAM ET</span>
+            <span id="menu-continue-sub" class="item-sub">0.00 KM</span>
+          </button>
+          <button id="menu-start" class="menu-item primary">
+            <span>BAŞLA</span>
+            <span class="item-sub">YENİ SÜRÜŞ</span>
+          </button>
+          <button id="menu-saves" class="menu-item">
+            <span>KAYITLI OYUNLAR</span>
+            <span class="item-sub">YUVADAN YÜKLE</span>
+          </button>
+          <button id="menu-learn" class="menu-item">
+            <span>ÖĞREN</span>
+            <span class="item-sub">KONTROLLER & REHBER</span>
+          </button>
+          <button id="menu-quality" class="menu-item">
+            <span>GRAFİK</span>
+            <span class="item-sub">STANDART</span>
+          </button>
+          <button id="menu-fullscreen" class="menu-item">
+            <span>TAM EKRAN</span>
+            <span class="item-sub">[M]</span>
+          </button>
+          <button id="menu-exit" class="menu-item">
+            <span>ÇIKIŞ</span>
+            <span class="item-sub">ALT+F4</span>
+          </button>
+        </nav>
+
+        <div class="menu-footer">
+          <div id="main-menu-toast" class="menu-toast"></div>
+          <div class="menu-hint">[↑↓] SEÇ  •  [ENTER] ONAYLA  •  [ESC] ARA MENÜ</div>
+        </div>
       </div>
     </div>
+
+    <!-- In-Game Pause Menu (ESC — Ara Menü) -->
+    <div id="pause-menu" class="hidden">
+      <div class="menu-rail">
+        <div class="menu-brand">
+          <div class="menu-kicker">DURAKLATILDI // ROUTE 666</div>
+          <h2 class="menu-title">ARA MENÜ</h2>
+          <div class="menu-divider"></div>
+          <div class="pause-summary">
+            <div class="pause-stat"><span>MESAFE</span><span id="pause-dist-val">0.00 KM</span></div>
+            <div class="pause-stat"><span>HIZ</span><span id="pause-speed-val">0 KM/H</span></div>
+            <div class="pause-stat"><span>RADYO</span><span id="pause-radio-val">66.6 FM</span></div>
+            <div class="pause-stat"><span>SİGARA</span><span id="pause-cig-val">8/8</span></div>
+          </div>
+        </div>
+
+        <nav class="menu-nav" aria-label="Ara Menü">
+          <button id="pause-resume" class="menu-item primary">
+            <span>DEVAM ET</span>
+            <span class="item-sub">[ESC]</span>
+          </button>
+          <button id="pause-save" class="menu-item">
+            <span>OYUNU KAYDET</span>
+            <span class="item-sub">3 YUVA</span>
+          </button>
+          <button id="pause-learn" class="menu-item">
+            <span>ÖĞREN</span>
+            <span class="item-sub">KONTROLLER</span>
+          </button>
+          <button id="pause-quality" class="menu-item">
+            <span>GRAFİK</span>
+            <span class="item-sub">STANDART</span>
+          </button>
+          <button id="pause-return-main" class="menu-item">
+            <span>ANA MENÜYE DÖN</span>
+            <span class="item-sub">OTO KAYDET</span>
+          </button>
+        </nav>
+
+        <div class="menu-footer">
+          <div id="pause-menu-toast" class="menu-toast"></div>
+          <div class="menu-hint">[ESC] SÜRÜŞE DÖN  •  [↑↓] SEÇ  •  [ENTER] ONAYLA</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shared Side Drawer (Kayıtlı Oyunlar / Oyunu Kaydet / Öğren) -->
+    <aside id="menu-drawer" class="menu-drawer hidden" aria-label="Menü Paneli">
+      <div class="drawer-header">
+        <h3 id="drawer-title" class="drawer-title">PANEL</h3>
+        <button id="drawer-close" class="drawer-close">KAPAT [ESC]</button>
+      </div>
+      <div id="drawer-body"></div>
+    </aside>
 
     <!-- 1967 Classic Analog HUD (svg-gauge + Delco Radio) -->
     <div id="hud" class="hidden">
