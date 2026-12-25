@@ -54,6 +54,17 @@ html, body, #app {
   transition: opacity 0.14s ease;
 }
 
+#drunk-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  backdrop-filter: blur(2.5px);
+  background: radial-gradient(circle at center, transparent 35%, rgba(160, 90, 28, 0.25) 100%);
+  transition: opacity 0.5s ease;
+}
+
 /* Start Screen */
 #start-screen {
   position: fixed;
@@ -253,6 +264,49 @@ html, body, #app {
   align-items: flex-end;
   justify-content: space-between;
   gap: 20px;
+}
+
+.left-cluster {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hand-actions {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.action-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #dfd3be;
+  background: rgba(12, 11, 16, 0.78);
+  border: 1px solid rgba(210, 155, 95, 0.3);
+  border-radius: 3px;
+  padding: 6px 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+
+.action-pill:hover, .action-pill.active {
+  background: rgba(215, 100, 35, 0.28);
+  border-color: #f0a458;
+  color: #fff2de;
+}
+
+.action-pill kbd {
+  background: rgba(255, 175, 95, 0.18);
+  border: 1px solid rgba(255, 175, 95, 0.4);
+  padding: 1px 4px;
+  border-radius: 2px;
+  font-size: 9px;
+  color: #ffd7a6;
 }
 
 .speed-cluster {

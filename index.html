@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MIDNIGHT IMPALA '67 — Gotik Gece Yolu</title>
+  <title>MIDNIGHT IMPALA '67 — Gece Yolu</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;600&display=swap" rel="stylesheet" />
@@ -12,10 +12,11 @@
   <div id="app">
     <canvas id="game-canvas"></canvas>
 
-    <!-- Atmospheric Vignette & Paranormal / Turbo Overlays -->
+    <!-- Atmospheric Vignette & Overlays -->
     <div id="vignette"></div>
     <div id="paranormal-overlay"></div>
     <div id="turbo-overlay"></div>
+    <div id="drunk-overlay"></div>
 
     <!-- Start / Title Screen -->
     <div id="start-screen">
@@ -23,7 +24,7 @@
         <div class="subtitle-top">1967 CHEVROLET IMPALA // ROUTE 666</div>
         <h1>MIDNIGHT IMPALA</h1>
         <p class="tagline">
-          Kovboy şapkanı düzelt, V8'i ateşle, radyoyu aç.<br />
+          Kovboy şapkanı düzelt, alevleri yak, V8'i ateşle.<br />
           Bu dümdüz gece yolunda karanlığın içinden ne çıkacağı belli olmaz.
         </p>
 
@@ -31,22 +32,24 @@
           <div class="ctrl-item"><kbd>W</kbd><kbd>S</kbd> <span>Gaz / Fren</span></div>
           <div class="ctrl-item"><kbd>A</kbd><kbd>D</kbd> <span>Direksiyon</span></div>
           <div class="ctrl-item"><kbd>SHIFT</kbd> <span>Hellfire Turbo</span></div>
+          <div class="ctrl-item"><kbd>F</kbd> <span>Sigara İç (Sol El)</span></div>
+          <div class="ctrl-item"><kbd>G</kbd> <span>Şişe İç (Sol El)</span></div>
           <div class="ctrl-item"><kbd>R</kbd> <span>Radyo Kanalı</span></div>
           <div class="ctrl-item"><kbd>C</kbd> <span>Kokpit / Dış Kamera</span></div>
           <div class="ctrl-item"><kbd>H</kbd> <span>Uzun / Kısa Far</span></div>
+          <div class="ctrl-item"><kbd>SPACE</kbd> <span>Korna</span></div>
         </div>
 
         <button id="start-btn">KONTAĞI ÇEVİR</button>
       </div>
     </div>
 
-    <!-- Minimal Gothic HUD (Active during gameplay) -->
+    <!-- Minimal Dark HUD -->
     <div id="hud" class="hidden">
-      <!-- Top Bar: Distance, Paranormal Alert, Camera Badge -->
       <div class="hud-top">
         <div class="hud-stat">
           <span class="label">MESAFE</span>
-          <span id="distance-val" class="value">0.0 KM</span>
+          <span id="distance-val" class="value">0.00 KM</span>
         </div>
 
         <div id="event-banner" class="event-banner hidden">
@@ -60,16 +63,22 @@
         </div>
       </div>
 
-      <!-- Bottom Bar: Speedometer + Classic Car Radio Widget -->
       <div class="hud-bottom">
-        <div class="speed-cluster">
-          <div class="speed-num" id="speed-val">0</div>
-          <div class="speed-unit">KM/H</div>
-          <div class="turbo-wrap">
-            <div class="turbo-label"><span>TURBO [SHIFT]</span><span id="turbo-pct">100%</span></div>
-            <div class="turbo-bar"><div class="turbo-fill" id="turbo-fill"></div></div>
+        <div class="left-cluster">
+          <div class="speed-cluster">
+            <div class="speed-num" id="speed-val">0</div>
+            <div class="speed-unit">KM/H</div>
+            <div class="turbo-wrap">
+              <div class="turbo-label"><span>TURBO [SHIFT]</span><span id="turbo-pct">100%</span></div>
+              <div class="turbo-bar"><div class="turbo-fill" id="turbo-fill"></div></div>
+            </div>
+            <div class="headlight-status" id="headlight-val">FAR: KISA [H]</div>
           </div>
-          <div class="headlight-status" id="headlight-val">FAR: KISA [H]</div>
+
+          <div class="hand-actions">
+            <button class="action-pill" id="btn-smoke"><kbd>F</kbd> SİGARA</button>
+            <button class="action-pill" id="btn-drink"><kbd>G</kbd> VİSKİ</button>
+          </div>
         </div>
 
         <!-- Interactive Classic Car Radio Panel -->

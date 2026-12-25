@@ -1,7 +1,7 @@
 /**
  * Web Audio API Prosedürel Ses Motoru:
  * - 1967 Impala V8 Motor Homurtusu + Hellfire Turbo Supercharger Islığı + Gece Rüzgarı
- * - 4 Kanallı Net & Melodik Gotik / Blues / Outlaw Country / Statik Araba Radyosu
+ * - 4 Kanallı Net & Melodik Karanlık / Blues / Outlaw Country / Statik Araba Radyosu
  * - Paranormal Olay Sesleri + Korna
  */
 export const RADIO_STATIONS = [
@@ -240,7 +240,7 @@ export function createAudioEngine() {
         playNote(261.6, 1.1, 'triangle', 0.11);
       }
     } else if (currentChannel === 1) {
-      // 88.9 FM — CATHEDRAL DRONE (Zengin gotik kilise orgu)
+      // 88.9 FM — CATHEDRAL DRONE (Zengin karanlık kilise orgu)
       if (s === 0) {
         playNote(73.4, 2.3, 'sawtooth', 0.22);  // D2
         playNote(146.8, 2.3, 'triangle', 0.20); // D3
@@ -368,6 +368,52 @@ export function createAudioEngine() {
     }
   }
 
+  function playSmokePuff() {
+    if (!ctx || !noiseBuffer) return;
+    ensureRunning();
+    const now = ctx.currentTime;
+    // Sigara nefes çekme çıtırtısı + duman üfleme nefesi
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime(1600, now);
+    filt.frequency.exponentialRampToValueAtTime(650, now + 1.1);
+    filt.Q.value = 2.2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.09, now + 0.22);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 1.2);
+  }
+
+  function playDrinkGulp() {
+    if (!ctx) return;
+    ensureRunning();
+    const now = ctx.currentTime;
+    // 2 ardışık şişe yudum / lıkırtı sesi
+    for (let i = 0; i < 2; i++) {
+      const t = now + i * 0.28;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(240, t);
+      osc.frequency.exponentialRampToValueAtTime(490, t + 0.09);
+      osc.frequency.exponentialRampToValueAtTime(190, t + 0.19);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.14, t + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.21);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.22);
+    }
+  }
+
   function playHorn() {
     if (!ctx) return;
     ensureRunning();
@@ -440,6 +486,8 @@ export function createAudioEngine() {
     setRadioChannel,
     setRadioInterference,
     triggerParanormalSound,
+    playSmokePuff,
+    playDrinkGulp,
     playHorn,
     getCurrentChannel: () => currentChannel,
     isInterfered: () => interferenceLevel > 0.25,

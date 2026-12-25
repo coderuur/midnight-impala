@@ -6,14 +6,16 @@ import { createEntitiesManager } from './entities.js';
 import { createAudioEngine, RADIO_STATIONS } from './audio.js';
 
 // =========================================================================
-// RENDERER & SAHNE KURULUMU
+// RENDERER (GÖLGELENDİRME AKTİF) & SAHNE KURULUMU
 // =========================================================================
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.08;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.08, 320);
@@ -42,11 +44,14 @@ const eventBanner = document.getElementById('event-banner');
 const eventText = document.getElementById('event-text');
 const paranormalOverlay = document.getElementById('paranormal-overlay');
 const turboOverlay = document.getElementById('turbo-overlay');
+const drunkOverlay = document.getElementById('drunk-overlay');
 const dialNeedle = document.getElementById('dial-needle');
 const radioStationName = document.getElementById('radio-station-name');
 const radioSignal = document.getElementById('radio-signal');
 const eqBars = document.getElementById('eq-bars');
 const radioBtns = document.querySelectorAll('.radio-btn');
+const btnSmoke = document.getElementById('btn-smoke');
+const btnDrink = document.getElementById('btn-drink');
 
 // =========================================================================
 // OYUN DURUMU
@@ -55,7 +60,7 @@ let gameStarted = false;
 let speedMps = 0;
 const BASE_MAX_SPEED = 45;   // ~162 km/h
 const TURBO_MAX_SPEED = 76;  // ~274 km/h
-let turboFuel = 100;         // 0..100
+let turboFuel = 100;
 let distanceMeters = 0;
 let carX = 2.55;
 let steerAngle = 0;
@@ -68,6 +73,14 @@ const CAMERA_NAMES = ['KOKPİT', 'DIŞ TAKİP', 'SİNEMATİK'];
 let headlightMode = 1;
 let headlightFlickerTimer = 0;
 let shakeIntensity = 0;
+
+// Sol El Aksiyonları: 'idle' | 'smoke' | 'drink'
+let handAction = 'idle';
+let handActionTime = 0;
+let smokeExhaled = false;
+let drinkGulped = false;
+let idleSmokeTimer = 0;
+let drunkLevel = 0; // 0..1
 
 const keys = {};
 
@@ -100,6 +113,33 @@ const entities = createEntitiesManager(scene, audio, world, {
     headlightFlickerTimer = Math.max(headlightFlickerTimer, duration);
   },
 });
+
+// =========================================================================
+// SOL EL SİGARA (F) & VİSKİ ŞİŞESİ (G) AKSİYONLARI
+// =========================================================================
+function triggerSmoke() {
+  if (!gameStarted || handAction !== 'idle') return;
+  handAction = 'smoke';
+  handActionTime = 0;
+  smokeExhaled = false;
+  impala.cigGroup.visible = true;
+  impala.bottleGroup.visible = false;
+  btnSmoke.classList.add('active');
+  audio.playSmokePuff();
+}
+
+function triggerDrink() {
+  if (!gameStarted || handAction !== 'idle') return;
+  handAction = 'drink';
+  handActionTime = 0;
+  drinkGulped = false;
+  impala.cigGroup.visible = false;
+  impala.bottleGroup.visible = true;
+  btnDrink.classList.add('active');
+}
+
+btnSmoke.addEventListener('click', () => { triggerSmoke(); btnSmoke.blur(); });
+btnDrink.addEventListener('click', () => { triggerDrink(); btnDrink.blur(); });
 
 // =========================================================================
 // RADYO KONTROLÜ
@@ -168,6 +208,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (code === 'KeyF') triggerSmoke();
+  if (code === 'KeyG') triggerDrink();
   if (code === 'KeyR') cycleRadio();
   if (code === 'KeyC') cycleCamera();
   if (code === 'KeyH') cycleHeadlights();
@@ -205,6 +247,113 @@ window.addEventListener('resize', () => {
 });
 
 // =========================================================================
+// SOL EL KONUM & ANİMASYON GÜNCELLEME YARDIMCISI
+// =========================================================================
+const restLocalPos = new THREE.Vector3();
+const smokeTargetPos = new THREE.Vector3(-0.46, 1.07, 0.06);
+const drinkTargetPos = new THREE.Vector3(-0.47, 1.05, 0.05);
+
+function updateLeftHandAndSmoke(dt) {
+  // Direksiyonun sol tutuş noktasını (10 yönü) interior yerel koordinatında hesapla
+  const wheelRot = impala.steeringWheelGroup.rotation.z;
+  const rx = -0.165;
+  const ry = 0.065;
+  const cosR = Math.cos(wheelRot);
+  const sinR = Math.sin(wheelRot);
+  const rotX = rx * cosR - ry * sinR;
+  const rotY = rx * sinR + ry * cosR;
+
+  restLocalPos.set(
+    impala.steeringWheelGroup.position.x + rotX,
+    impala.steeringWheelGroup.position.y + rotY * Math.cos(-0.32),
+    impala.steeringWheelGroup.position.z + 0.02 - rotY * Math.sin(-0.32)
+  );
+
+  if (handAction === 'idle') {
+    impala.leftHandRig.position.copy(restLocalPos);
+    impala.leftHandRig.rotation.set(-0.32, 0, wheelRot - 0.45);
+    impala.cigEmberMat.color.setHex(0xff4810);
+    impala.cigLight.intensity = 0.35;
+
+    // Boşta dururken sigara ucundan incecik duman süzülür
+    idleSmokeTimer += dt;
+    if (idleSmokeTimer > 0.32) {
+      idleSmokeTimer = 0;
+      const tipPos = restLocalPos.clone().add(new THREE.Vector3(0.05, 0.06, -0.04));
+      impala.spawnSmokePuff(tipPos, 1, false);
+    }
+  } else if (handAction === 'smoke') {
+    handActionTime += dt;
+    const total = 1.9;
+    const t = Math.min(1, handActionTime / total);
+
+    // 0..0.35 kalkış, 0.35..0.65 nefes çekme, 0.65..1.0 iniş
+    let blend = 0;
+    if (t < 0.35) blend = t / 0.35;
+    else if (t < 0.65) blend = 1;
+    else blend = 1 - (t - 0.65) / 0.35;
+    const smooth = blend * blend * (3 - 2 * blend);
+
+    impala.leftHandRig.position.lerpVectors(restLocalPos, smokeTargetPos, smooth);
+    impala.leftHandRig.rotation.set(
+      THREE.MathUtils.lerp(-0.32, 0.42, smooth),
+      THREE.MathUtils.lerp(0, 0.48, smooth),
+      THREE.MathUtils.lerp(wheelRot - 0.45, -0.15, smooth)
+    );
+
+    // Nefes çekerken sigara koru parlar!
+    const inhaling = t >= 0.3 && t <= 0.65;
+    impala.cigEmberMat.color.setHex(inhaling ? 0xffaa28 : 0xff4810);
+    impala.cigLight.intensity = inhaling ? 1.4 : 0.35;
+
+    // Ağızdan yoğun duman üfleme
+    if (!smokeExhaled && t >= 0.65) {
+      smokeExhaled = true;
+      impala.spawnSmokePuff(new THREE.Vector3(-0.44, 1.12, 0.05), 8, true);
+    }
+
+    if (t >= 1) {
+      handAction = 'idle';
+      btnSmoke.classList.remove('active');
+    }
+  } else if (handAction === 'drink') {
+    handActionTime += dt;
+    const total = 2.15;
+    const t = Math.min(1, handActionTime / total);
+
+    let blend = 0;
+    if (t < 0.30) blend = t / 0.30;
+    else if (t < 0.72) blend = 1;
+    else blend = 1 - (t - 0.72) / 0.28;
+    const smooth = blend * blend * (3 - 2 * blend);
+
+    impala.leftHandRig.position.lerpVectors(restLocalPos, drinkTargetPos, smooth);
+    // Şişeyi ağza kaldırıp geriye doğru eğme
+    const tilt = t >= 0.30 && t <= 0.72 ? Math.sin(((t - 0.30) / 0.42) * Math.PI) * 0.95 : 0;
+    impala.leftHandRig.rotation.set(
+      THREE.MathUtils.lerp(-0.32, 0.35, smooth) + tilt,
+      THREE.MathUtils.lerp(0, 0.28, smooth),
+      THREE.MathUtils.lerp(wheelRot - 0.45, -0.25, smooth)
+    );
+
+    if (!drinkGulped && t >= 0.35) {
+      drinkGulped = true;
+      audio.playDrinkGulp();
+      drunkLevel = Math.min(1, drunkLevel + 0.32);
+    }
+
+    if (t >= 1) {
+      handAction = 'idle';
+      impala.bottleGroup.visible = false;
+      impala.cigGroup.visible = true;
+      btnDrink.classList.remove('active');
+    }
+  }
+
+  impala.updateSmoke(dt);
+}
+
+// =========================================================================
 // ANA OYUN DÖNGÜSÜ
 // =========================================================================
 const clock = new THREE.Clock();
@@ -214,8 +363,10 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
 
+  // Ghost Rider alevleri her zaman yanar!
   if (!gameStarted) {
     impala.driverGroup.visible = true;
+    impala.updateGhostRiderFlames(elapsed, false);
     world.update(dt, 10, elapsed);
     const angle = elapsed * 0.28;
     camera.position.set(
@@ -250,7 +401,6 @@ function animate() {
 
   const maxCap = turboActive ? TURBO_MAX_SPEED : BASE_MAX_SPEED;
   if (!turboActive && speedMps > BASE_MAX_SPEED) {
-    // Turbo bırakılınca hız yumuşakça normal sınıra süzülür
     speedMps = Math.max(BASE_MAX_SPEED, speedMps - 18 * dt);
   } else {
     speedMps = THREE.MathUtils.clamp(speedMps, 0, maxCap);
@@ -263,8 +413,12 @@ function animate() {
   const targetSteer = (leftInput ? 1 : 0) - (rightInput ? 1 : 0);
   steerAngle += (targetSteer - steerAngle) * Math.min(1, dt * 8.5);
 
+  // Çok içince hafif şerit salınımı
+  const drunkSway = drunkLevel > 0.15 ? Math.sin(elapsed * 1.9) * drunkLevel * 0.45 : 0;
+  drunkLevel = Math.max(0, drunkLevel - dt * 0.025);
+
   const steerEffectiveness = Math.min(1, speedMps / 8);
-  carX -= steerAngle * 8.2 * steerEffectiveness * dt;
+  carX -= (steerAngle * 8.2 + drunkSway) * steerEffectiveness * dt;
   carX = THREE.MathUtils.clamp(carX, -4.15, 4.15);
 
   impala.root.position.x = carX;
@@ -280,60 +434,70 @@ function animate() {
     dt * 7
   );
 
-  // Turbo ve asfalt titreşimi
   const boostVib = turboActive ? 0.0055 : 0;
   const vib =
     (Math.sin(elapsed * 42) * (0.002 + boostVib) + Math.cos(elapsed * 27) * 0.0015) *
     (0.4 + speedMps / TURBO_MAX_SPEED);
   impala.bodyGroup.position.y = vib;
 
-  // --- 3. İÇ MEKAN & TURBO EGZOZ ALEVİ ANİMASYONLARI ---
+  // --- 3. İÇ MEKAN, SOL EL (SİGARA/VİSKİ), SİLECEKLER & GHOST RIDER ALEVLERİ ---
   impala.steeringWheelGroup.rotation.z = steerAngle * 0.72;
+  updateLeftHandAndSmoke(dt);
 
   const speedRatio = Math.min(1, speedMps / TURBO_MAX_SPEED);
   impala.speedNeedlePivot.rotation.z = 2.1 - speedRatio * 4.3;
   const rpmWave = turboActive ? 0.96 + Math.sin(elapsed * 32) * 0.04 : 0.22 + ((speedRatio * 3.2) % 0.78);
   impala.rpmNeedlePivot.rotation.z = 2.1 - rpmWave * 3.8;
 
-  // Sallanan gotik haç
+  // Silecekler (yavaş gece yağmuru hareketi)
+  const wiperWave = Math.sin(elapsed * 1.4);
+  const wiperAngle = wiperWave > 0.2 ? (wiperWave - 0.2) * 1.35 : 0;
+  for (const w of impala.wipers) {
+    w.rotation.z = wiperAngle;
+  }
+
+  // Sallanan zincir haç
   const charmForce = -charmAngle * 22 - steerAngle * 4.5 * steerEffectiveness;
   charmVel += charmForce * dt;
   charmVel *= Math.pow(0.18, dt);
   charmAngle += charmVel * dt;
   impala.charmPivot.rotation.z = charmAngle;
 
-  // İskelet göz ateşi & arka egzoz turbo alevleri
-  impala.skullFireLight.intensity = (turboActive ? 2.4 : 0.85) + Math.sin(elapsed * 22) * 0.35;
+  // Ghost Rider alevleri & kafa dönüşü
+  impala.updateGhostRiderFlames(elapsed, turboActive);
   impala.skullGroup.rotation.y = steerAngle * 0.22;
 
+  // Egzoz alevleri
   for (const flame of impala.turboFlames) {
     flame.visible = turboActive;
     if (turboActive) {
-      const flicker = 0.85 + Math.random() * 0.55;
-      flame.scale.set(1, 1, flicker);
+      flame.scale.set(1, 1, 0.85 + Math.random() * 0.55);
     }
   }
-  impala.turboLight.intensity = turboActive ? 5.5 + Math.random() * 2.5 : 0;
+  impala.turboLight.intensity = turboActive ? 6.0 + Math.random() * 2.5 : 0;
 
-  // Tekerlek dönüşü
   for (const w of impala.wheels) {
     w.rotation.x -= speedMps * dt * 2.4;
   }
 
-  // --- 4. FARLAR & PARANORMAL TİTREME ---
+  // --- 4. FARLAR, VOLUMETRİK HÜZME & PARANORMAL TİTREME ---
   let flickerMult = 1;
   if (headlightFlickerTimer > 0) {
     headlightFlickerTimer -= dt;
     flickerMult = Math.sin(elapsed * 46) > -0.25 ? 0.12 : 1.15;
   }
 
-  const baseIntensity = headlightMode === 2 ? 32 : headlightMode === 1 ? 18 : 0;
-  const baseDist = headlightMode === 2 ? 155 : headlightMode === 1 ? 95 : 1;
+  const baseIntensity = headlightMode === 2 ? 38 : headlightMode === 1 ? 24 : 0;
+  const baseDist = headlightMode === 2 ? 165 : headlightMode === 1 ? 110 : 1;
   impala.headlights.forEach((hl) => {
     hl.intensity = baseIntensity * flickerMult;
     hl.distance = baseDist;
   });
-  impala.roadFillLight.intensity = (headlightMode === 0 ? 0 : 2.2) * flickerMult;
+  impala.headlightBeams.forEach((beam) => {
+    beam.visible = headlightMode !== 0 && flickerMult > 0.4;
+    beam.scale.set(1, headlightMode === 2 ? 1.45 : 1, 1);
+  });
+  impala.roadFillLight.intensity = (headlightMode === 0 ? 0 : 2.6) * flickerMult;
   impala.headlightMat.color.setHex(
     headlightMode === 0 || flickerMult < 0.5 ? 0x332c20 : 0xfff0d0
   );
@@ -343,7 +507,7 @@ function animate() {
   entities.update(dt, speedMps, carX);
   audio.update(dt, speedRatio, turboActive);
 
-  // --- 6. KAMERA & DİNAMİK TURBO FOV ---
+  // --- 6. KAMERA & DİNAMİK FOV ---
   const targetFov = turboActive ? 82 : 64 + (speedMps / BASE_MAX_SPEED) * 4;
   if (Math.abs(camera.fov - targetFov) > 0.05) {
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
@@ -357,6 +521,7 @@ function animate() {
   const totalShake = shakeIntensity + turboShake;
   const shakeX = (Math.random() - 0.5) * totalShake;
   const shakeY = (Math.random() - 0.5) * totalShake;
+  const drunkRoll = drunkLevel > 0.15 ? Math.sin(elapsed * 1.4) * drunkLevel * 0.045 : 0;
 
   if (cameraMode === 0) {
     impala.driverGroup.visible = false;
@@ -366,6 +531,7 @@ function animate() {
       0.24
     );
     camera.lookAt(carX - 0.44 - steerAngle * 0.45, 1.05, -24);
+    camera.rotation.z += drunkRoll;
   } else if (cameraMode === 1) {
     impala.driverGroup.visible = true;
     const zPull = turboActive ? 6.85 : 6.2;
@@ -387,6 +553,7 @@ function animate() {
   turboPct.textContent = `${Math.round(turboFuel)}%`;
   speedCluster.classList.toggle('boosting', turboActive);
   turboOverlay.style.opacity = turboActive ? '0.85' : '0';
+  drunkOverlay.style.opacity = drunkLevel > 0.12 ? String((drunkLevel - 0.12) * 0.78) : '0';
 
   if (audio.getCurrentChannel() !== -1) {
     if (audio.isInterfered()) {
