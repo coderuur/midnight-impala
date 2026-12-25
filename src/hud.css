@@ -302,7 +302,8 @@
 }
 
 /* ==========================================================================
-   SAĞ ALT — 1967 CHEVROLET IMPALA SS İKİZ KROM KADRANLAR (ARKA PLAN SAYDAM!)
+   SAĞ ALT — NOSTALJİK 1967 CHEVROLET IMPALA SS ANALOG KADRANLAR (ARKA PLAN SAYDAM!)
+   Yaşlandırılmış sıcak krom · Tungsten ampul aydınlatması · Mekanik kilometre sayacı
    ========================================================================== */
 .gauge-cluster-panel {
   background: transparent;
@@ -320,202 +321,292 @@
   gap: 10px;
 }
 
-/* 1967 Impala Çift Kademeli Fırçalanmış Krom Kadran Çerçevesi */
+/* 1967 Eskitilmiş Sıcak Krom Derin Yuva Çerçevesi */
 .impala-pod {
-  padding: 4px;
+  padding: 5px;
   border-radius: 50%;
   background: conic-gradient(
-    from 210deg,
-    #4c525c 0deg,
-    #d6dde6 52deg,
-    #68707d 115deg,
-    #eef3f8 188deg,
-    #484f59 255deg,
-    #c6ced8 320deg,
-    #4c525c 360deg
+    from 200deg,
+    #3f3d38 0deg,
+    #cfc8b8 48deg,
+    #635f56 108deg,
+    #ece6d8 182deg,
+    #3a3832 248deg,
+    #bcb5a4 316deg,
+    #3f3d38 360deg
   );
   box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.72),
-    inset 0 1px 1px rgba(255, 255, 255, 0.65);
+    0 10px 26px rgba(0, 0, 0, 0.78),
+    inset 0 1px 1px rgba(255, 248, 232, 0.6);
   transition: box-shadow 0.2s var(--hud-ease), filter 0.2s var(--hud-ease);
 }
 
 .analog-bezel {
   position: relative;
-  width: 122px;
-  height: 122px;
+  width: 134px;
+  height: 134px;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 50% 48%, #0a1711 0%, #050c09 64%, #020504 100%);
-  border: 3px solid #161a1e;
+    radial-gradient(circle at 50% 54%, #151411 0%, #0d0d0a 64%, #060605 100%);
+  border: 3px solid #181612;
   box-shadow:
-    inset 0 0 0 1px rgba(185, 210, 198, 0.22),
-    inset 0 6px 18px rgba(0, 0, 0, 0.94);
+    inset 0 0 0 1px rgba(215, 196, 158, 0.28),
+    inset 0 8px 20px rgba(0, 0, 0, 0.96);
   overflow: hidden;
 }
 
-/* 1967 Impala Derece Çizgileri (İnce gümüş + zümrüt gece işaretleri) */
-.analog-bezel::before {
-  content: '';
+/* Üstten sızan sıcak 1967 tungsten ampul parıltısı */
+.dial-bulb-glow {
   position: absolute;
-  inset: 4px;
+  inset: 0;
   border-radius: 50%;
-  background: repeating-conic-gradient(
-    from -135deg,
-    rgba(190, 238, 212, 0.62) 0deg 1.6deg,
-    transparent 1.6deg 15deg
+  background: radial-gradient(
+    circle at 50% 14%,
+    rgba(246, 206, 138, 0.22) 0%,
+    rgba(218, 174, 102, 0.08) 44%,
+    transparent 74%
   );
-  -webkit-mask-image: radial-gradient(circle, transparent 58%, #000 59%, #000 72%, transparent 73%);
-  mask-image: radial-gradient(circle, transparent 58%, #000 59%, #000 72%, transparent 73%);
   pointer-events: none;
+  z-index: 1;
 }
 
-/* İnce kavisli cam yansıması */
+/* İnce kavisli bombeli cam yansıması */
 .bezel-glass-glare {
   position: absolute;
   inset: 2px;
   border-radius: 50%;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 34%, transparent 48%);
+  background: linear-gradient(150deg, rgba(255, 250, 238, 0.13) 0%, rgba(255, 245, 224, 0.02) 32%, transparent 46%);
   pointer-events: none;
-  z-index: 3;
+  z-index: 5;
 }
 
+/* svg-gauge arka planda fısıltı gibi sıcak tungsten kenar izi taşır (modern dijital görünmez!) */
 .gauge-container {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  opacity: 0.42;
 }
 
 .gauge-container > .gauge .dial {
-  stroke: rgba(125, 195, 160, 0.16);
-  stroke-width: 4.5;
+  stroke: rgba(214, 198, 166, 0.10);
+  stroke-width: 2.2;
   fill: none;
 }
 
 .gauge-container > .gauge .value {
-  stroke: var(--gauge-stroke);
-  stroke-width: 4.5;
+  stroke: #e2b46a;
+  stroke-width: 2.4;
   stroke-linecap: butt;
   fill: none;
   transition: stroke 0.2s var(--hud-ease);
 }
 
 .gauge-container > .gauge .value-text {
-  fill: #cbf5de;
-  font-family: 'JetBrains Mono', monospace;
-  font-weight: 600;
-  font-size: 16px;
-  transform: translateY(20px);
+  display: none;
 }
 
-/* Klasik 1967 Chevrolet İncelen Sivri İbre + Büyük Krom Göbek */
+/* Basılı 1967 Nostaljik Kadran Rakamları & Derece Çizgileri */
+.vintage-dial-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.vintage-dial-svg .tick-major {
+  stroke: #e7dec8;
+  stroke-width: 1.5;
+}
+
+.vintage-dial-svg .tick-minor {
+  stroke: rgba(226, 214, 188, 0.48);
+  stroke-width: 0.9;
+}
+
+.vintage-dial-svg .dial-num {
+  fill: #e8dfc6;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 7.4px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.vintage-dial-svg .dial-num.red {
+  fill: #d94a38;
+}
+
+.vintage-dial-svg .dial-brand {
+  fill: rgba(235, 222, 192, 0.72);
+  font-family: 'Cinzel', serif;
+  font-size: 6px;
+  letter-spacing: 0.14em;
+  text-anchor: middle;
+}
+
+.vintage-dial-svg .dial-sub {
+  fill: rgba(212, 196, 162, 0.56);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 5.2px;
+  letter-spacing: 0.08em;
+  text-anchor: middle;
+}
+
+.vintage-dial-svg .redline-arc {
+  fill: none;
+  stroke: rgba(215, 58, 42, 0.78);
+  stroke-width: 3.4;
+  stroke-dasharray: 2.2 1.6;
+}
+
+/* Mekanik Dönen Tamburlu Kilometre Sayacı (Odometer) */
+.odo-window {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  background: linear-gradient(180deg, #060605 0%, #171613 50%, #050504 100%);
+  border: 1px solid rgba(196, 184, 158, 0.45);
+  border-radius: 2px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.95);
+  z-index: 2;
+}
+
+.odo-digits {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+  color: #e6dcc4;
+  display: block;
+}
+
+.rpm-readout {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  font-family: 'Cinzel', serif;
+  font-size: 7.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: rgba(224, 194, 138, 0.76);
+  padding: 1px 6px;
+  border-top: 1px solid rgba(210, 188, 146, 0.25);
+  border-bottom: 1px solid rgba(210, 188, 146, 0.25);
+  z-index: 2;
+}
+
+/* Klasik 1967 Kuyruklu Sivri Turuncu-Kırmızı Analog İbre + Yaşlı Krom Göbek */
 .analog-needle {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 3px;
-  height: 46px;
-  margin-left: -1.5px;
-  margin-top: -40px;
-  transform-origin: 50% 40px;
+  width: 3.5px;
+  height: 60px;
+  margin-left: -1.75px;
+  margin-top: -46px;
+  transform-origin: 50% 46px;
   transform: rotate(-135deg);
-  background: var(--needle-color);
-  clip-path: polygon(30% 0%, 70% 0%, 100% 100%, 0% 100%);
+  background: linear-gradient(180deg, #ff5622 0%, #e04218 76%, #592014 100%);
+  clip-path: polygon(36% 0%, 64% 0%, 100% 78%, 74% 100%, 26% 100%, 0% 78%);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85));
   pointer-events: none;
   will-change: transform;
-  z-index: 2;
+  z-index: 3;
 }
 
 .analog-cap {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 16px;
-  height: 16px;
-  margin-left: -8px;
-  margin-top: -8px;
+  width: 17px;
+  height: 17px;
+  margin-left: -8.5px;
+  margin-top: -8.5px;
   border-radius: 50%;
-  background: radial-gradient(circle at 34% 32%, #f4f7fa 0%, #8f98a6 48%, #262b33 100%);
-  border: 1px solid #0e1014;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+  background: radial-gradient(circle at 35% 32%, #f4efe2 0%, #9b9484 44%, #2c2924 100%);
+  border: 1px solid #0e0d0b;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
   pointer-events: none;
-  z-index: 2;
+  z-index: 4;
 }
 
-.gauge-caption {
-  position: absolute;
-  bottom: 13px;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 8.5px;
-  letter-spacing: 0.08em;
-  color: rgba(154, 218, 184, 0.78);
-  pointer-events: none;
-}
-
-/* Orta '67 IMPALA Krom Amblemi + Vites Göstergesi */
+/* Orta IMPALA '67 Amblemi + Mekanik Vites Şeridi (R N 1 2 3 4) */
 .gear-center-box {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  min-width: 56px;
+  gap: 6px;
+  min-width: 58px;
 }
 
 .impala-crest {
   font-family: 'Cinzel', serif;
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 600;
-  letter-spacing: 0.14em;
-  color: #cfd6df;
+  letter-spacing: 0.16em;
+  color: #dfd6c2;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
-  border-bottom: 1px solid rgba(205, 215, 228, 0.35);
-  padding-bottom: 2px;
-}
-
-.gear-window {
-  width: 44px;
-  height: 46px;
-  border-radius: 6px;
-  background: rgba(6, 12, 9, 0.78);
-  border: 2px solid #96a0ad;
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.9), 0 4px 14px rgba(0, 0, 0, 0.65);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  line-height: 1.15;
+}
+
+.impala-crest span {
+  font-size: 8px;
+  color: #c89d5d;
+  letter-spacing: 0.22em;
+}
+
+.gear-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 1px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(12, 11, 9, 0.72);
+  border: 1.5px solid #9e9686;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.92), 0 4px 12px rgba(0, 0, 0, 0.6);
 }
 
-.gear-window .gear-title {
-  font-family: 'Inter', sans-serif;
-  font-size: 8.5px;
-  color: rgba(160, 206, 182, 0.7);
-}
-
-.gear-window .gear-char {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 20px;
+.gear-strip span {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 10px;
   font-weight: 600;
-  line-height: 1;
-  color: #d6f7e4;
+  line-height: 1.15;
+  color: rgba(214, 202, 176, 0.28);
+  transition: color 0.14s var(--hud-ease), text-shadow 0.14s var(--hud-ease);
 }
 
-.gear-window.off .gear-char {
-  color: #8a3a34;
+.gear-strip span.active {
+  color: #ffcf82;
+  text-shadow: 0 0 8px rgba(242, 168, 68, 0.85);
+}
+
+.gear-strip.off span.active {
+  color: rgba(180, 68, 56, 0.5);
+  text-shadow: none;
 }
 
 .drift-badge {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 9px;
-  letter-spacing: 0.1em;
+  font-family: 'Cinzel', serif;
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
   padding: 2px 6px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: rgba(45, 14, 10, 0.82);
-  border: 1px solid #ef5722;
-  color: #ffcfb3;
+  border: 1px solid #df5a24;
+  color: #ffd0b0;
   opacity: 0;
   transition: opacity 0.14s var(--hud-ease);
 }
@@ -524,18 +615,19 @@
   opacity: 1;
 }
 
-/* Hellfire Turbo Şeridi (Şeffaf zemin, ince krom çerçeve) */
+/* Nostaljik Basınç Çubuğu: HELLFIRE BOOST · PSI */
 .turbo-wrap {
   width: 100%;
-  padding: 0 6px;
+  padding: 0 8px;
 }
 
 .turbo-label {
   display: flex;
   justify-content: space-between;
-  font-family: 'Inter', sans-serif;
-  font-size: 10.5px;
-  color: rgba(218, 212, 204, 0.75);
+  font-family: 'Cinzel', serif;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: rgba(226, 214, 188, 0.78);
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
   margin-bottom: 4px;
 }
@@ -546,54 +638,69 @@
 }
 
 .turbo-bar {
+  position: relative;
   width: 100%;
-  height: 5px;
-  background: rgba(0, 0, 0, 0.55);
-  border: 1px solid rgba(188, 198, 210, 0.35);
-  border-radius: 3px;
+  height: 7px;
+  background: rgba(8, 7, 6, 0.65);
+  border: 1px solid rgba(206, 194, 168, 0.42);
+  border-radius: 2px;
   overflow: hidden;
 }
 
 .turbo-fill {
   width: 100%;
   height: 100%;
-  background: #d48a46;
+  background: linear-gradient(90deg, #9e6528 0%, #e09c46 70%, #f7cb7c 100%);
   transform-origin: left center;
   will-change: transform;
 }
 
-/* ==========================================================================
-   HELLFIRE TURBO AKTİF — ALEV TURUNCUSU/KIRMIZISI KADRANLAR
-   ========================================================================== */
-.gauge-cluster-panel.turbo-active {
-  --gauge-stroke: #f0521e;
-  --needle-color: #ff2c14;
+.turbo-scale-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0px,
+    transparent 19%,
+    rgba(12, 10, 8, 0.75) 19%,
+    rgba(12, 10, 8, 0.75) 20%
+  );
 }
 
+/* ==========================================================================
+   HELLFIRE TURBO AKTİF — ALEV TURUNCUSU/KIRMIZISI TUNGSTEN KADRANLAR
+   ========================================================================== */
 .gauge-cluster-panel.turbo-active .impala-pod {
   box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.78),
-    0 0 22px rgba(240, 76, 24, 0.45);
+    0 10px 28px rgba(0, 0, 0, 0.8),
+    0 0 24px rgba(235, 76, 22, 0.48);
 }
 
-.gauge-cluster-panel.turbo-active .analog-bezel {
-  background: radial-gradient(circle at 50% 48%, #260d07 0%, #120604 66%, #060202 100%);
+.gauge-cluster-panel.turbo-active .dial-bulb-glow {
+  background: radial-gradient(
+    circle at 50% 18%,
+    rgba(255, 96, 32, 0.38) 0%,
+    rgba(215, 48, 16, 0.14) 50%,
+    transparent 78%
+  );
 }
 
-.gauge-cluster-panel.turbo-active .gauge-container > .gauge .value-text {
-  fill: #ffd8b0;
+.gauge-cluster-panel.turbo-active .gauge-container > .gauge .value {
+  stroke: #ff4a18;
 }
 
-.gauge-cluster-panel.turbo-active .gear-window {
-  border-color: #ef5722;
+.gauge-cluster-panel.turbo-active .gear-strip {
+  border-color: #e86228;
 }
 
-.gauge-cluster-panel.turbo-active .gear-char {
-  color: #ff9c54;
+.gauge-cluster-panel.turbo-active .gear-strip span.active {
+  color: #ff8e42;
+  text-shadow: 0 0 10px rgba(255, 72, 20, 0.9);
 }
 
 .gauge-cluster-panel.turbo-active .turbo-fill {
-  background: #f0521e;
+  background: linear-gradient(90deg, #c82a10 0%, #ff5a1a 60%, #ffbc48 100%);
 }
 
 /* ==========================================================================

@@ -133,6 +133,14 @@ const CAMERA_NAMES = ['Kokpit', 'Dış takip', 'Kaput', 'Sinematik'];
 let headlightMode = 1;
 let headlightFlickerTimer = 0;
 let shakeIntensity = 0;
+const lastParanormalFx = {
+  steerPull: 0,
+  speedDrag: 0,
+  speedBoost: 0,
+  engineStall: false,
+  suspendBounce: 0,
+  shake: 0,
+};
 
 // Sinematik geçiş zamanlayıcı & Bezier noktaları (sıfır per-frame allocation!)
 let transitionTime = 0;
@@ -773,12 +781,15 @@ function animate() {
     return;
   }
 
-  // --- 1. ARCADE CAR PHYSICS STEP ---
+  // --- 1. ARCADE CAR PHYSICS STEP + PARANORMAL SÜRÜŞ ETKİLERİ ---
   const drunkSway = drunkLevel > 0.05 ? Math.sin(elapsed * 1.65) * drunkLevel * 0.62 : 0;
   drunkLevel = Math.max(0, drunkLevel - dt * 0.022);
 
-  const throttleInput = engineRunning && (keys['KeyW'] || keys['ArrowUp']) ? 1 : 0;
+  // Önceki karedeki paranormal olay sürüş etkilerini uygula (EMP motor kesintisi, direksiyon çekişi, sis frenlemesi, ateş fırlaması)
+  const effectiveEngineOn = engineRunning && !lastParanormalFx.engineStall;
+  const throttleInput = effectiveEngineOn && (keys['KeyW'] || keys['ArrowUp']) ? 1 : 0;
   const brakeInput = keys['KeyS'] || keys['ArrowDown'] ? 1 : 0;
+  const combinedSway = drunkSway + lastParanormalFx.steerPull;
 
   const phys = physics.step(
     dt,
@@ -786,11 +797,21 @@ function animate() {
       throttle: throttleInput,
       brake: brakeInput,
       steerRaw: (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0),
-      boost: engineRunning && (keys['ShiftLeft'] || keys['ShiftRight']),
+      boost: effectiveEngineOn && (keys['ShiftLeft'] || keys['ShiftRight']),
       handbrake: Boolean(keys['KeyX']),
     },
-    drunkSway
+    combinedSway
   );
+
+  // Paranormal hız frenlemesi / cehennem yarığı ani fırlaması
+  if (lastParanormalFx.speedDrag > 0) {
+    phys.speedMps = Math.max(6, phys.speedMps * (1 - lastParanormalFx.speedDrag * dt * 1.15));
+    phys.speedKmh = phys.speedMps * 3.6;
+  }
+  if (lastParanormalFx.speedBoost > 0) {
+    phys.speedMps = Math.min(78, phys.speedMps + lastParanormalFx.speedBoost * 24 * dt);
+    phys.speedKmh = phys.speedMps * 3.6;
+  }
 
   distanceMeters += phys.speedMps * dt;
 
@@ -805,8 +826,8 @@ function animate() {
   // --- 2. ARABA KONUMU & SÜSPANSİYON ---
   impala.root.position.x = phys.x;
   impala.root.rotation.y = phys.driftAngle;
-  impala.bodyGroup.rotation.x = phys.pitch;
-  impala.bodyGroup.rotation.z = phys.roll;
+  impala.bodyGroup.rotation.x = phys.pitch + lastParanormalFx.suspendBounce * 0.5;
+  impala.bodyGroup.rotation.z = phys.roll + lastParanormalFx.suspendBounce;
 
   const boostVib = phys.turboActive ? 0.005 : 0;
   const vib =
@@ -840,9 +861,11 @@ function animate() {
   impala.turboLight.visible = phys.turboActive;
   impala.turboLight.intensity = phys.turboActive ? 6.5 + Math.random() * 2.5 : 0;
 
-  // --- 4. FARLAR, VOLUMETRİK SHADER HÜZMESİ & PARANORMAL TİTREME ---
+  // --- 4. FARLAR, VOLUMETRİK SHADER HÜZMESİ & PARANORMAL EMP/TİTREME ---
   let flickerMult = 1;
-  if (headlightFlickerTimer > 0) {
+  if (lastParanormalFx.engineStall) {
+    flickerMult = Math.sin(elapsed * 58) > 0.72 ? 0.35 : 0.0;
+  } else if (headlightFlickerTimer > 0) {
     headlightFlickerTimer -= dt;
     flickerMult = Math.sin(elapsed * 46) > -0.25 ? 0.12 : 1.15;
   }
@@ -860,23 +883,31 @@ function animate() {
   impala.roadFillLight.intensity = (headlightMode === 0 ? 0 : 2.8) * flickerMult;
   impala.setHeadlightEmissive(headlightMode !== 0 && flickerMult >= 0.5);
 
-  // Canlı 3D Kokpit Göstergeleri (7 ibre + gösterge paneli ışığı + gaz/fren pedalları + vites kolu) & 3D Teyp
+  // Canlı 3D Kokpit Göstergeleri & 3D Teyp (EMP kesintisinde göstergeler & teyp düşer!)
   impala.updateCockpitInstruments(dt, {
     speedKmh: phys.speedKmh,
     rpm: phys.rpm,
     turboFuel: phys.turboFuel,
     turboActive: phys.turboActive,
-    engineRunning,
+    engineRunning: effectiveEngineOn,
     throttle: throttleInput,
     brake: brakeInput,
     gear: phys.gear,
     flickerMult,
   });
-  impala.updateDashboardRadio(dt, audio.getCurrentChannel(), audio.isInterfered(), engineRunning);
+  impala.updateDashboardRadio(dt, audio.getCurrentChannel(), audio.isInterfered(), effectiveEngineOn);
 
-  // --- 5. DÜNYA, PARANORMAL OLAYLAR & GERÇEK V8 SES MODU ---
+  // --- 5. DÜNYA, 11 PARANORMAL OLAY (SÜRÜŞ ETKİLİ) & GERÇEK V8 SES MODU ---
   world.update(dt, phys.speedMps, elapsed);
-  entities.update(dt, phys.speedMps, phys.x);
+  const pFx = entities.update(dt, phys.speedMps, phys.x);
+  lastParanormalFx.steerPull = pFx.steerPull;
+  lastParanormalFx.speedDrag = pFx.speedDrag;
+  lastParanormalFx.speedBoost = pFx.speedBoost;
+  lastParanormalFx.engineStall = pFx.engineStall;
+  lastParanormalFx.suspendBounce = pFx.suspendBounce;
+  lastParanormalFx.shake = pFx.shake;
+  if (pFx.shake > 0) shakeIntensity = Math.max(shakeIntensity, pFx.shake);
+
   audio.update(dt, speedRatio, phys.turboActive, phys.rpm, phys.isDrifting, {
     throttle: throttleInput,
     brake: brakeInput,
@@ -980,7 +1011,7 @@ function animate() {
   hudState.cameraName = CAMERA_NAMES[cameraMode];
   hudState.isCockpit = cameraMode === 0;
   hudState.headlightMode = headlightMode;
-  hudState.engineRunning = engineRunning;
+  hudState.engineRunning = effectiveEngineOn;
   hudState.radioChannel = audio.getCurrentChannel();
   hudState.radioInterfered = audio.isInterfered();
   hudState.paranormalActive = paranormalActive;

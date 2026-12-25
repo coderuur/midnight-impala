@@ -26,10 +26,51 @@ export function createHud() {
   const speedNeedle = document.getElementById('needle-speed');
   const rpmNeedle = document.getElementById('needle-rpm');
   const gearWindow = document.getElementById('gear-window');
-  const gearVal = document.getElementById('gear-val');
+  const gearItems = gearWindow ? gearWindow.querySelectorAll('span[data-g]') : [];
+  const odoDigits = document.getElementById('odo-digits');
   const driftBadge = document.getElementById('drift-badge');
   const turboFill = document.getElementById('turbo-fill');
   const turboPct = document.getElementById('turbo-pct');
+
+  // --- NOSTALJİK 1967 BASILI KADRAN RAKAMLARI & DERECE ÇİZGİLERİ (1 KEZ SVG OLUŞTURMA) ---
+  function populateVintageDial(groupId, labels, minorPerMajor, redStartIndex = -1) {
+    const g = document.getElementById(groupId);
+    if (!g) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    const count = labels.length;
+    const totalMinor = (count - 1) * minorPerMajor;
+
+    for (let i = 0; i <= totalMinor; i++) {
+      const frac = i / totalMinor;
+      const deg = -225 + frac * 270; // -225° (sol alt) -> +45° (sağ alt)
+      const rad = (deg * Math.PI) / 180;
+      const isMajor = i % minorPerMajor === 0;
+      const rOuter = 52;
+      const rInner = isMajor ? 45 : 48;
+
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', (60 + Math.cos(rad) * rInner).toFixed(1));
+      line.setAttribute('y1', (60 + Math.sin(rad) * rInner).toFixed(1));
+      line.setAttribute('x2', (60 + Math.cos(rad) * rOuter).toFixed(1));
+      line.setAttribute('y2', (60 + Math.sin(rad) * rOuter).toFixed(1));
+      line.setAttribute('class', isMajor ? 'tick-major' : 'tick-minor');
+      g.appendChild(line);
+
+      if (isMajor) {
+        const idx = i / minorPerMajor;
+        const rNum = 36.5;
+        const txt = document.createElementNS(ns, 'text');
+        txt.setAttribute('x', (60 + Math.cos(rad) * rNum).toFixed(1));
+        txt.setAttribute('y', (60 + Math.sin(rad) * rNum).toFixed(1));
+        txt.setAttribute('class', redStartIndex >= 0 && idx >= redStartIndex ? 'dial-num red' : 'dial-num');
+        txt.textContent = labels[idx];
+        g.appendChild(txt);
+      }
+    }
+  }
+
+  populateVintageDial('speed-ticks', ['0', '40', '80', '120', '160', '200', '240', '280'], 2, -1);
+  populateVintageDial('rpm-ticks', ['0', '1', '2', '3', '4', '5', '6', '7', '8'], 2, 7);
 
   // En Sol Alt: Ufak Saydam Kısayol Etiketleri
   const scCamera = document.getElementById('sc-camera');
@@ -134,15 +175,17 @@ export function createHud() {
       rpmNeedle.style.transform = `rotate(${rpmDeg.toFixed(1)}deg)`;
     }
 
-    // 3. Vites Göstergesi (R, N, 1, 2, 3, 4)
+    // 3. Mekanik Vites Şeridi (R, N, 1, 2, 3, 4)
     let gearChar = String(state.gear);
     if (!state.engineRunning) gearChar = '—';
     else if (state.speedKmh < 1.5 && state.braking) gearChar = 'R';
     else if (state.speedKmh < 1.5) gearChar = 'N';
     if (gearChar !== prev.gearText) {
       prev.gearText = gearChar;
-      gearVal.textContent = gearChar;
       gearWindow.classList.toggle('off', !state.engineRunning);
+      gearItems.forEach((el) => {
+        el.classList.toggle('active', el.dataset.g === gearChar);
+      });
     }
 
     if (state.isDrifting !== prev.drift) {
@@ -162,11 +205,15 @@ export function createHud() {
       gaugePanel.classList.toggle('turbo-active', state.turboActive);
     }
 
-    // 5. Mesafe & FPS
+    // 5. Mesafe, Mekanik Kilometre Sayacı & FPS
     const distText = `${(state.distanceMeters / 1000).toFixed(2)} km`;
     if (distText !== prev.distText) {
       prev.distText = distText;
       distanceVal.textContent = distText;
+      if (odoDigits) {
+        const tenths = Math.floor(state.distanceMeters / 100) % 100000;
+        odoDigits.textContent = String(tenths).padStart(5, '0');
+      }
     }
 
     const qTag = state.highQuality ? 'Bloom · ' : '';

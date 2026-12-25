@@ -169,46 +169,69 @@
           </div>
         </div>
 
-        <!-- Sağ Alt: 1967 Chevrolet Impala SS İkiz Krom Kadranlar + Hellfire Turbo -->
+        <!-- Sağ Alt: Nostaljik 1967 Chevrolet Impala SS Analog Kadranlar -->
         <div class="gauge-cluster-panel" id="gauge-cluster-panel">
           <div class="impala-gauges-row">
+            <!-- 1967 Vintage Speedometer -->
             <div class="impala-pod">
               <div class="analog-bezel">
-                <div class="bezel-glass-glare"></div>
+                <div class="dial-bulb-glow"></div>
                 <div id="gauge-speed" class="gauge-container"></div>
+                <svg class="vintage-dial-svg" viewBox="0 0 120 120" aria-hidden="true">
+                  <g id="speed-ticks"></g>
+                  <text x="60" y="39" class="dial-brand">CHEVROLET</text>
+                  <text x="60" y="47" class="dial-sub">KM/H</text>
+                </svg>
+                <div class="odo-window" title="Kilometre Sayacı">
+                  <span id="odo-digits" class="odo-digits">00000</span>
+                </div>
                 <div id="needle-speed" class="analog-needle"></div>
                 <div class="analog-cap"></div>
-                <span class="gauge-caption">KM/H</span>
+                <div class="bezel-glass-glare"></div>
               </div>
             </div>
 
+            <!-- 1967 Impala SS Orta Amblem & Mekanik Vites Şeridi -->
             <div class="gear-center-box">
-              <div class="impala-crest">'67 IMPALA</div>
-              <div class="gear-window" id="gear-window">
-                <span class="gear-title">Vites</span>
-                <span class="gear-char" id="gear-val">1</span>
+              <div class="impala-crest">IMPALA<span>'67</span></div>
+              <div class="gear-strip" id="gear-window">
+                <span data-g="R">R</span>
+                <span data-g="N">N</span>
+                <span data-g="1" class="active">1</span>
+                <span data-g="2">2</span>
+                <span data-g="3">3</span>
+                <span data-g="4">4</span>
               </div>
               <span id="drift-badge" class="drift-badge">DRIFT</span>
             </div>
 
+            <!-- 1967 Vintage Tachometer (Redline 6.5 - 8) -->
             <div class="impala-pod">
               <div class="analog-bezel">
-                <div class="bezel-glass-glare"></div>
+                <div class="dial-bulb-glow"></div>
                 <div id="gauge-rpm" class="gauge-container"></div>
+                <svg class="vintage-dial-svg" viewBox="0 0 120 120" aria-hidden="true">
+                  <path class="redline-arc" d="M 101.6 69.5 A 43 43 0 0 1 90.4 90.4" />
+                  <g id="rpm-ticks"></g>
+                  <text x="60" y="39" class="dial-brand">TACH</text>
+                  <text x="60" y="47" class="dial-sub">×1000 RPM</text>
+                </svg>
+                <div class="rpm-readout" id="rpm-plate">V8 · 427</div>
                 <div id="needle-rpm" class="analog-needle"></div>
                 <div class="analog-cap"></div>
-                <span class="gauge-caption">RPM ×1000</span>
+                <div class="bezel-glass-glare"></div>
               </div>
             </div>
           </div>
 
           <div class="turbo-wrap">
             <div class="turbo-label">
-              <span>Hellfire Turbo [Shift]</span>
+              <span>HELLFIRE BOOST · PSI [SHIFT]</span>
               <span id="turbo-pct">100%</span>
             </div>
             <div class="turbo-bar">
               <div class="turbo-fill" id="turbo-fill"></div>
+              <div class="turbo-scale-marks"></div>
             </div>
           </div>
         </div>
