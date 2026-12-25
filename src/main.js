@@ -564,10 +564,13 @@ function animate() {
   impala.roadFillLight.intensity = (headlightMode === 0 ? 0 : 2.8) * flickerMult;
   impala.setHeadlightEmissive(headlightMode !== 0 && flickerMult >= 0.5);
 
-  // --- 5. DÜNYA, PARANORMAL OLAYLAR & SES ---
+  // --- 5. DÜNYA, PARANORMAL OLAYLAR & GERÇEK V8 SES MODU ---
   world.update(dt, phys.speedMps, elapsed);
   entities.update(dt, phys.speedMps, phys.x);
-  audio.update(dt, speedRatio, phys.turboActive, phys.rpm, phys.isDrifting);
+  audio.update(dt, speedRatio, phys.turboActive, phys.rpm, phys.isDrifting, {
+    throttle: keys['KeyW'] || keys['ArrowUp'] ? 1 : 0,
+    isInterior: cameraMode === 0,
+  });
 
   // --- 6. KAMERA (GERÇEK 1967 IMPALA GLB ÖLÇÜLERİNE HİZALI!) ---
   const targetFov = phys.turboActive ? 83 : 64 + Math.min(1, phys.speedMps / 50) * 5;
