@@ -301,20 +301,20 @@ export function createImpala(onLoaded, onProgress) {
   const cigLight = { intensity: 0.4 }; // Gereksiz ekstra PointLight kaldırıldı, kor Bloom ile parlar!
   leftHand.add(cigGroup);
 
-  // Sol eldeki White Horse Viski Şişesi konteyneri (tam 22 cm gerçek şişe boyutu!)
+  // Sol eldeki White Horse Viski Şişesi konteyneri (gerçekçi 13.6 cm elde tutulan boyut!)
   const bottleGroup = new THREE.Group();
-  bottleGroup.position.set(0.012, 0.025, -0.022);
-  bottleGroup.rotation.set(0.22, 0, 0.12);
+  bottleGroup.position.set(0.010, 0.018, -0.022);
+  bottleGroup.rotation.set(0.18, 0, 0.10);
   bottleGroup.visible = false;
   leftHand.add(bottleGroup);
 
-  // Yan koltukta/orta konsolda duran White Horse Viski Şişesi
+  // Yan yolcu koltuğunda duran White Horse Viski Şişesi (gerçekçi 19 cm boyut!)
   const seatBottleGroup = new THREE.Group();
-  seatBottleGroup.position.set(0.22, 0.61, -0.08);
-  seatBottleGroup.rotation.set(0.06, -0.45, -0.04);
+  seatBottleGroup.position.set(0.28, 0.56, 0.02);
+  seatBottleGroup.rotation.set(0.05, -0.45, -0.04);
   bodyGroup.add(seatBottleGroup);
 
-  // --- GERÇEK 3D WHITE HORSE VİSKİ ŞİŞESİNİ YÜKLE (ColladaLoader — doğru ölçekleme!) ---
+  // --- GERÇEK 3D WHITE HORSE VİSKİ ŞİŞESİNİ YÜKLE (Kesin sabit ölçek — Collada unit sapması yok!) ---
   (function loadWhiteHorseWhisky() {
     const daeLoader = new ColladaLoader();
     const wAlbedo = texLoader.load('./models/whisky/albedo.jpg');
@@ -338,6 +338,10 @@ export function createImpala(onLoaded, onProgress) {
       './models/whisky/whisky.dae',
       (collada) => {
         const sceneObj = collada.scene;
+        // ColladaLoader unit ölçeğini sıfırlayıp bilinen ham boyuta (y: -1..+1 = 2.0) göre kesin ölçekle!
+        sceneObj.scale.set(1, 1, 1);
+        sceneObj.position.set(0, 0, 0);
+        sceneObj.rotation.set(0, 0, 0);
         sceneObj.traverse((o) => {
           if (o.isMesh) {
             o.material = whiskyMat;
@@ -346,33 +350,17 @@ export function createImpala(onLoaded, onProgress) {
           }
         });
 
-        // DİKKAT: ColladaLoader kendi unit ölçeğini (0.01) sceneObj.scale'e koyar;
-        // scale.setScalar ile EZMEK yerine wrapper grubunu ölçekliyoruz!
-        sceneObj.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(sceneObj);
-        const size = new THREE.Vector3();
-        const center = new THREE.Vector3();
-        box.getSize(size);
-        box.getCenter(center);
-
-        const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const handScale = 0.22 / maxDim; // Elde 22 cm gerçekçi viski şişesi!
-        const seatScale = 0.25 / maxDim; // Koltukta 25 cm gerçekçi şişe!
-
-        const wrapHand = new THREE.Group();
+        // Sol elde: 2.0 * 0.068 = 0.136m (13.6 cm boy, 5.4 cm en — kokpitte kusursuz orantı!)
         const handModel = sceneObj.clone();
-        handModel.position.set(-center.x, -center.y, -center.z);
-        wrapHand.add(handModel);
-        wrapHand.scale.setScalar(handScale);
-        wrapHand.position.y = 0.04;
-        bottleGroup.add(wrapHand);
+        handModel.scale.set(0.062, 0.072, 0.062);
+        handModel.position.set(0, 0.02, 0);
+        bottleGroup.add(handModel);
 
-        const wrapSeat = new THREE.Group();
+        // Yan koltukta: 2.0 * 0.092 = 0.184m (18.4 cm boy, 7.2 cm en)
         const seatModel = sceneObj.clone();
-        seatModel.position.set(-center.x, -box.min.y, -center.z);
-        wrapSeat.add(seatModel);
-        wrapSeat.scale.setScalar(seatScale);
-        seatBottleGroup.add(wrapSeat);
+        seatModel.scale.set(0.088, 0.095, 0.088);
+        seatModel.position.set(0, 0.095, 0);
+        seatBottleGroup.add(seatModel);
       },
       undefined,
       (err) => console.warn('White Horse whisky DAE yüklenemedi:', err)
@@ -735,6 +723,11 @@ export function createImpala(onLoaded, onProgress) {
     seatBottleGroup.visible = vis;
   }
 
+  function setCockpitHandsVisible(vis) {
+    handsMount.visible = vis;
+    leftHandRig.visible = vis;
+  }
+
   function setDriverHeadYaw(yaw) {
     skullGroup.rotation.y = yaw;
     if (ghostHeadBone) {
@@ -774,6 +767,7 @@ export function createImpala(onLoaded, onProgress) {
     setSteeringAngle,
     setHeadlightEmissive,
     setSeatBottleVisible,
+    setCockpitHandsVisible,
     setDriverHeadYaw,
     steerCenter: STEER_CENTER,
     steerTiltX: STEER_TILT_X,

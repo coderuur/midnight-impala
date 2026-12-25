@@ -135,7 +135,8 @@ let skidSpawnTimer = 0;
 let blurSmooth = 0;
 
 let cameraMode = 0;
-const CAMERA_NAMES = ['KOKPİT', 'DIŞ TAKİP', 'SİNEMATİK'];
+let cameraJustSwitched = true;
+const CAMERA_NAMES = ['KOKPİT', 'DIŞ TAKİP', 'KAPUT', 'SİNEMATİK'];
 
 let headlightMode = 1;
 let headlightFlickerTimer = 0;
@@ -250,7 +251,8 @@ function cycleHeadlights() {
 }
 
 function cycleCamera() {
-  cameraMode = (cameraMode + 1) % 3;
+  cameraMode = (cameraMode + 1) % CAMERA_NAMES.length;
+  cameraJustSwitched = true;
   updateCameraHud();
 }
 
@@ -333,8 +335,8 @@ window.addEventListener('resize', () => {
 // SOL EL KONUM & ANİMASYON GÜNCELLEME (SIFIR PER-FRAME ALLOCATION)
 // =========================================================================
 const restLocalPos = new THREE.Vector3();
-const smokeTargetPos = new THREE.Vector3(-0.38, 1.00, -0.04);
-const drinkTargetPos = new THREE.Vector3(-0.39, 0.98, -0.05);
+const smokeTargetPos = new THREE.Vector3(-0.38, 1.00, -0.06);
+const drinkTargetPos = new THREE.Vector3(-0.40, 0.94, -0.14);
 const tempTipPos = new THREE.Vector3();
 const tempExhalePos = new THREE.Vector3(-0.36, 1.04, -0.04);
 const chaseCamTarget = new THREE.Vector3();
@@ -449,6 +451,7 @@ function animate() {
 
   if (!gameStarted) {
     impala.driverGroup.visible = true;
+    impala.setCockpitHandsVisible(false);
     impala.updateGhostRiderFlames(elapsed, false);
     world.update(dt, 10, elapsed);
     const angle = elapsed * 0.28;
@@ -573,9 +576,12 @@ function animate() {
   const shakeY = (Math.random() - 0.5) * totalShake;
   const drunkRoll = drunkLevel > 0.15 ? Math.sin(elapsed * 1.4) * drunkLevel * 0.045 : 0;
 
+  camera.up.set(0, 1, 0);
+
   if (cameraMode === 0) {
-    // 1. ŞAHIS KOKPİT — Gerçek GLB sürücü gözü (DonutDrive_LP + Desktop_LP + FrontGlass_LP arkası)
+    // 1. ŞAHIS KOKPİT — Kokpit iskelet elleri açık, tam vücut Ghost Rider gizli
     impala.driverGroup.visible = false;
+    impala.setCockpitHandsVisible(true);
     camera.position.set(
       phys.x - 0.36 + shakeX * 0.35,
       1.08 + vib + shakeY * 0.35,
@@ -584,16 +590,33 @@ function animate() {
     camera.lookAt(phys.x - 0.36 - phys.steerAngle * 0.48, 0.96 + phys.pitch * 3.8, -24);
     camera.rotation.z += drunkRoll + phys.roll * 0.35;
   } else if (cameraMode === 1) {
+    // 3. ŞAHIS DIŞ TAKİP — Kamera geçişinde anında snap (arabanın içinden geçmez!), 4 kol yok!
     impala.driverGroup.visible = true;
+    impala.setCockpitHandsVisible(false);
     const zPull = phys.turboActive ? 7.2 : 6.4;
     chaseCamTarget.set(phys.x * 0.85 - phys.driftAngle * 2.2 + shakeX, 2.08 + shakeY, zPull);
-    camera.position.lerp(chaseCamTarget, Math.min(1, dt * 8));
+    if (cameraJustSwitched) {
+      camera.position.copy(chaseCamTarget);
+    } else {
+      camera.position.lerp(chaseCamTarget, Math.min(1, dt * 8));
+    }
     camera.lookAt(phys.x, 0.95, -14);
+  } else if (cameraMode === 2) {
+    // KAPUT KAMERASI — Siyah 1967 Impala kaputunun hemen üstünden ileriye temiz bakış
+    impala.driverGroup.visible = false;
+    impala.setCockpitHandsVisible(false);
+    camera.position.set(phys.x + shakeX * 0.4, 1.38 + vib + shakeY * 0.4, -0.55);
+    camera.lookAt(phys.x - phys.steerAngle * 0.6, 0.95 + phys.pitch * 4, -28);
+    camera.rotation.z += phys.roll * 0.25;
   } else {
+    // SİNEMATİK ÖN/YAN — Yol sınırlarına kelepçelenmiş, far hüzmelerinin dışında Ghost Rider bakışı
     impala.driverGroup.visible = true;
-    camera.position.set(phys.x - 2.1 + shakeX, 1.32 + shakeY, -3.55);
-    camera.lookAt(phys.x - 0.30, 1.02, 0.25);
+    impala.setCockpitHandsVisible(false);
+    const cineX = THREE.MathUtils.clamp(phys.x - 1.75, -4.3, 4.3);
+    camera.position.set(cineX + shakeX, 1.48 + shakeY, -4.35);
+    camera.lookAt(phys.x - 0.25, 0.98, 0.25);
   }
+  cameraJustSwitched = false;
 
   // --- 7. HUD GÜNCELLEMESİ (Sadece değer değiştiğinde DOM yaz -> sıfır thrashing) ---
   fpsFrames++;
