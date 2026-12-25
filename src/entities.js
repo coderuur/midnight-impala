@@ -349,6 +349,17 @@ export function createEntitiesManager(scene, audio, world, callbacks) {
     eventSpawners[idx]();
   }
 
+  function disposeObject(obj) {
+    if (!obj) return;
+    obj.traverse((child) => {
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) {
+        if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose());
+        else child.material.dispose();
+      }
+    });
+  }
+
   function update(dt, speedMps, playerX) {
     if (speedMps > 5 && activeEvents.length === 0) {
       eventTimer -= dt;
@@ -362,7 +373,10 @@ export function createEntitiesManager(scene, audio, world, callbacks) {
       const ev = activeEvents[i];
       const done = ev.update(dt, speedMps, playerX);
       if (done) {
-        if (ev.mesh) paranormalGroup.remove(ev.mesh);
+        if (ev.mesh) {
+          paranormalGroup.remove(ev.mesh);
+          disposeObject(ev.mesh);
+        }
         activeEvents.splice(i, 1);
         callbacks.onEventEnd();
       }

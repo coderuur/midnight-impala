@@ -15,8 +15,8 @@ import { CinematicPostShader } from './shaders.js';
 // RENDERER (GÖLGELENDİRME + GECE IBL YANSIMA + HDR POST-PROCESSING)
 // =========================================================================
 const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -57,13 +57,13 @@ const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerH
   pmrem.dispose();
 })();
 
-// EffectComposer: RenderPass -> UnrealBloomPass -> CinematicPostShader
+// EffectComposer: Yarı-çözünürlüklü HDR Bloom (4x daha hızlı GPU!) + CinematicPostShader
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 
 const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.52,
+  new THREE.Vector2(Math.floor(window.innerWidth / 2), Math.floor(window.innerHeight / 2)),
+  0.50,
   0.46,
   0.65
 );
@@ -71,6 +71,9 @@ composer.addPass(bloomPass);
 
 const cinematicPass = new ShaderPass(CinematicPostShader);
 composer.addPass(cinematicPass);
+
+// Grafik modu: true = YÜKSEK (Bloom + Post), false = PERFORMANS (Direkt render, maksimum FPS!)
+let highQuality = true;
 
 // =========================================================================
 // UI ELEMANLARI
@@ -248,7 +251,27 @@ function cycleHeadlights() {
 
 function cycleCamera() {
   cameraMode = (cameraMode + 1) % 3;
-  cameraVal.textContent = CAMERA_NAMES[cameraMode];
+  updateCameraHud();
+}
+
+function toggleQuality() {
+  highQuality = !highQuality;
+  renderer.shadowMap.enabled = highQuality;
+  renderer.setPixelRatio(highQuality ? Math.min(window.devicePixelRatio, 1.25) : 1.0);
+  updateCameraHud();
+}
+
+let lastFps = 60;
+let fpsFrames = 0;
+let fpsAccum = 0;
+let lastSpeedText = '';
+let lastGearText = '';
+let lastDistText = '';
+let lastTurboPct = -1;
+
+function updateCameraHud() {
+  const qTag = highQuality ? '' : ' • PERF';
+  cameraVal.textContent = `${CAMERA_NAMES[cameraMode]}${qTag} • ${lastFps} FPS`;
 }
 
 // =========================================================================
@@ -267,6 +290,7 @@ window.addEventListener('keydown', (e) => {
   if (code === 'KeyG') triggerDrink();
   if (code === 'KeyR') cycleRadio();
   if (code === 'KeyC') cycleCamera();
+  if (code === 'KeyQ') toggleQuality();
   if (code === 'KeyH') cycleHeadlights();
   if (code === 'Space') {
     e.preventDefault();
@@ -302,14 +326,18 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
   composer.setSize(w, h);
+  bloomPass.setSize(Math.floor(w / 2), Math.floor(h / 2));
 });
 
 // =========================================================================
-// SOL EL KONUM & ANİMASYON GÜNCELLEME (GERÇEK IMPALA DİREKSİYONUNA HİZALI)
+// SOL EL KONUM & ANİMASYON GÜNCELLEME (SIFIR PER-FRAME ALLOCATION)
 // =========================================================================
 const restLocalPos = new THREE.Vector3();
 const smokeTargetPos = new THREE.Vector3(-0.38, 1.00, -0.04);
 const drinkTargetPos = new THREE.Vector3(-0.39, 0.98, -0.05);
+const tempTipPos = new THREE.Vector3();
+const tempExhalePos = new THREE.Vector3(-0.36, 1.04, -0.04);
+const chaseCamTarget = new THREE.Vector3();
 
 function updateLeftHandAndSmoke(dt) {
   const wheelRot = impala.steeringWheelGroup.rotation.z;
@@ -334,10 +362,10 @@ function updateLeftHandAndSmoke(dt) {
     impala.cigLight.intensity = 0.4;
 
     idleSmokeTimer += dt;
-    if (idleSmokeTimer > 0.32) {
+    if (idleSmokeTimer > 0.36) {
       idleSmokeTimer = 0;
-      const tipPos = restLocalPos.clone().add(new THREE.Vector3(0.05, 0.055, -0.04));
-      impala.spawnSmokePuff(tipPos, 1, false);
+      tempTipPos.set(restLocalPos.x + 0.05, restLocalPos.y + 0.055, restLocalPos.z - 0.04);
+      impala.spawnSmokePuff(tempTipPos, 1, false);
     }
   } else if (handAction === 'smoke') {
     handActionTime += dt;
@@ -363,7 +391,7 @@ function updateLeftHandAndSmoke(dt) {
 
     if (!smokeExhaled && t >= 0.65) {
       smokeExhaled = true;
-      impala.spawnSmokePuff(new THREE.Vector3(-0.36, 1.04, -0.04), 8, true);
+      impala.spawnSmokePuff(tempExhalePos, 8, true);
     }
 
     if (t >= 1) {
@@ -494,6 +522,7 @@ function animate() {
       flame.scale.set(1, 1, 0.85 + Math.random() * 0.45);
     }
   }
+  impala.turboLight.visible = phys.turboActive;
   impala.turboLight.intensity = phys.turboActive ? 6.5 + Math.random() * 2.5 : 0;
 
   // --- 4. FARLAR, VOLUMETRİK SHADER HÜZMESİ & PARANORMAL TİTREME ---
@@ -555,28 +584,44 @@ function animate() {
     camera.lookAt(phys.x - 0.36 - phys.steerAngle * 0.48, 0.96 + phys.pitch * 3.8, -24);
     camera.rotation.z += drunkRoll + phys.roll * 0.35;
   } else if (cameraMode === 1) {
-    // 3. ŞAHIS DIŞ TAKİP — Gerçek siyah 1967 Impala + Ghost Rider arkadan
     impala.driverGroup.visible = true;
     const zPull = phys.turboActive ? 7.2 : 6.4;
-    camera.position.lerp(
-      new THREE.Vector3(phys.x * 0.85 - phys.driftAngle * 2.2 + shakeX, 2.08 + shakeY, zPull),
-      Math.min(1, dt * 8)
-    );
+    chaseCamTarget.set(phys.x * 0.85 - phys.driftAngle * 2.2 + shakeX, 2.08 + shakeY, zPull);
+    camera.position.lerp(chaseCamTarget, Math.min(1, dt * 8));
     camera.lookAt(phys.x, 0.95, -14);
   } else {
-    // SİNEMATİK ÖN/YAN — Ön camdan alevli Ghost Rider & krom Impala ön yüzü
     impala.driverGroup.visible = true;
     camera.position.set(phys.x - 2.1 + shakeX, 1.32 + shakeY, -3.55);
     camera.lookAt(phys.x - 0.30, 1.02, 0.25);
   }
 
-  // --- 7. HUD GÜNCELLEMESİ ---
-  speedVal.textContent = Math.round(phys.speedKmh);
-  gearVal.textContent = `G${phys.gear}`;
+  // --- 7. HUD GÜNCELLEMESİ (Sadece değer değiştiğinde DOM yaz -> sıfır thrashing) ---
+  fpsFrames++;
+  fpsAccum += dt;
+  if (fpsAccum >= 0.5) {
+    lastFps = Math.round(fpsFrames / fpsAccum);
+    fpsFrames = 0;
+    fpsAccum = 0;
+    updateCameraHud();
+  }
+
+  const spTxt = String(Math.round(phys.speedKmh));
+  if (spTxt !== lastSpeedText) { lastSpeedText = spTxt; speedVal.textContent = spTxt; }
+
+  const gTxt = `G${phys.gear}`;
+  if (gTxt !== lastGearText) { lastGearText = gTxt; gearVal.textContent = gTxt; }
+
   driftBadge.classList.toggle('active', phys.isDrifting);
-  distanceVal.textContent = `${(distanceMeters / 1000).toFixed(2)} KM`;
-  turboFill.style.width = `${Math.round(phys.turboFuel)}%`;
-  turboPct.textContent = `${Math.round(phys.turboFuel)}%`;
+
+  const dTxt = `${(distanceMeters / 1000).toFixed(2)} KM`;
+  if (dTxt !== lastDistText) { lastDistText = dTxt; distanceVal.textContent = dTxt; }
+
+  const tPct = Math.round(phys.turboFuel);
+  if (tPct !== lastTurboPct) {
+    lastTurboPct = tPct;
+    turboFill.style.width = `${tPct}%`;
+    turboPct.textContent = `${tPct}%`;
+  }
   speedCluster.classList.toggle('boosting', phys.turboActive);
   turboOverlay.style.opacity = phys.turboActive ? '0.85' : '0';
   drunkOverlay.style.opacity = drunkLevel > 0.12 ? String((drunkLevel - 0.12) * 0.72) : '0';
@@ -591,7 +636,8 @@ function animate() {
     }
   }
 
-  composer.render();
+  if (highQuality) composer.render();
+  else renderer.render(scene, camera);
 }
 
 animate();

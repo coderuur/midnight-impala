@@ -179,11 +179,11 @@ export function createNightCloudsSkyMaterial() {
 
       float fbm(vec2 n) {
         float total = 0.0;
-        float amp = 0.35;
-        for (int i = 0; i < 5; i++) {
+        float amp = 0.42;
+        for (int i = 0; i < 3; i++) {
           total += noise(n) * amp;
           n = m * n;
-          amp *= 0.45;
+          amp *= 0.48;
         }
         return total;
       }
@@ -194,26 +194,24 @@ export function createNightCloudsSkyMaterial() {
         vec3 sky = mix(uSkyHorizon, uSkyTop, pow(elev, 0.65));
 
         if (dir.y > 0.02) {
-          // Gökyüzü düzlem projeksiyonu (clouds2D.shader uyarlaması)
-          vec2 p = dir.xz / (dir.y + 0.22);
+          vec2 p = dir.xz / (dir.y + 0.24);
           float t = uTime * 0.028;
           float q = fbm(p * 0.65);
 
           float r = 0.0;
           vec2 uv = p * 0.85 - q - vec2(t, t * 0.6);
-          float w = 0.65;
-          for (int i = 0; i < 4; i++) {
+          float w = 0.72;
+          for (int i = 0; i < 2; i++) {
             r += abs(w * noise(uv));
             uv = m * uv + t;
-            w *= 0.65;
+            w *= 0.62;
           }
 
-          float f = fbm(p * 1.15 - q + vec2(t * 1.4, -t * 0.8)) * 0.5 + 0.5;
-          float cloudMask = clamp((f * 0.65 + r * 0.55) * smoothstep(0.02, 0.28, dir.y), 0.0, 1.0);
+          float f = fbm(p * 1.1 - q + vec2(t * 1.3, -t * 0.7)) * 0.5 + 0.5;
+          float cloudMask = clamp((f * 0.62 + r * 0.58) * smoothstep(0.02, 0.28, dir.y), 0.0, 1.0);
 
-          // Ay ışığının bulut kenarlarını gümüş/kanlı aydınlatması
           float moonGlow = pow(max(dot(dir, uMoonDir), 0.0), 6.0);
-          vec3 litCloud = uCloudColor * (0.45 + 0.75 * f) + uCloudColor * moonGlow * 1.65;
+          vec3 litCloud = uCloudColor * (0.48 + 0.72 * f) + uCloudColor * moonGlow * 1.65;
 
           sky = mix(sky, litCloud, cloudMask * 0.72);
         }
@@ -321,9 +319,8 @@ export const CinematicPostShader = {
 
       vec3 col = vec3(0.0);
 
-      // radial_blur_2k18 tarzı merkezden dışa hız bulanıklığı (Turbo aktifken)
-      if (uBlurStrength > 0.005) {
-        const int SAMPLES = 10;
+      if (uBlurStrength > 0.01) {
+        const int SAMPLES = 6;
         float weightSum = 0.0;
         for (int i = 0; i < SAMPLES; i++) {
           float fi = float(i) / float(SAMPLES);
@@ -334,7 +331,6 @@ export const CinematicPostShader = {
         }
         col /= weightSum;
 
-        // Turbo kenar chromatic aberration (hafif kırmızı-mavi ayrışma)
         float ca = uBlurStrength * dist * 0.008;
         col.r = mix(col.r, texture2D(tDiffuse, clamp(uv + dir * ca, 0.001, 0.999)).r, 0.55);
         col.b = mix(col.b, texture2D(tDiffuse, clamp(uv - dir * ca, 0.001, 0.999)).b, 0.55);

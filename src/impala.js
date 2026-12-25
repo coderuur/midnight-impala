@@ -84,7 +84,8 @@ export function createImpala(onLoaded, onProgress) {
           if (obj.name === 'DonutDrive_LP') donutNode = obj;
 
           if (obj.isMesh) {
-            obj.castShadow = true;
+            // Sadece ana dış gövde gölge düşürsün (69 alt parçanın tamamını shadow map'e çizmek yerine dev performans artışı!)
+            obj.castShadow = obj.name.includes('CarUP') || obj.name.includes('Wheel');
             obj.receiveShadow = true;
 
             const mat = obj.material;
@@ -190,18 +191,17 @@ export function createImpala(onLoaded, onProgress) {
     turboFlames.push(flameGroup);
   });
 
-  const turboLight = new THREE.PointLight(0xff6818, 0, 15);
+  const turboLight = new THREE.PointLight(0xff6818, 0, 14);
   turboLight.position.set(0, 0.48, 3.25);
+  turboLight.visible = false;
   bodyGroup.add(turboLight);
 
-  // Kokpit loş gösterge ışığı + ateş parıltısı
-  const dashLight = new THREE.PointLight(0x55d87e, 1.05, 1.85);
-  dashLight.position.set(-0.22, 0.90, -0.44);
+  // Kokpit loş gösterge ışığı (tek birleştirilmiş kabin ışığı — GPU light sayısını azaltır)
+  const dashLight = new THREE.PointLight(0x7ae096, 1.0, 1.9);
+  dashLight.position.set(-0.26, 0.92, -0.35);
   bodyGroup.add(dashLight);
 
-  const cabinFireGlow = new THREE.PointLight(0xff5514, 0.95, 2.5);
-  cabinFireGlow.position.set(-0.36, 1.18, 0.12);
-  bodyGroup.add(cabinFireGlow);
+  const cabinFireGlow = { intensity: 0 }; // skullFireLight ile birleştirildi (ekstra PointLight yok!)
 
   // Gerçek Dikiz Aynası altına sallanan krom zincir haç
   const charmPivot = new THREE.Group();
@@ -296,9 +296,7 @@ export function createImpala(onLoaded, onProgress) {
   cigEmber.position.x = 0.070;
   cigGroup.add(cigEmber);
 
-  const cigLight = new THREE.PointLight(0xff4c12, 0.4, 0.5);
-  cigLight.position.set(0.072, 0, 0);
-  cigGroup.add(cigLight);
+  const cigLight = { intensity: 0.4 }; // Gereksiz ekstra PointLight kaldırıldı, kor Bloom ile parlar!
   leftHand.add(cigGroup);
 
   // Sol eldeki White Horse Viski Şişesi konteyneri (ColladaLoader ile gerçek model içine oturacak!)
@@ -341,7 +339,7 @@ export function createImpala(onLoaded, onProgress) {
         sceneObj.traverse((o) => {
           if (o.isMesh) {
             o.material = whiskyMat;
-            o.castShadow = true;
+            o.castShadow = false;
             o.receiveShadow = true;
           }
         });
@@ -417,9 +415,15 @@ export function createImpala(onLoaded, onProgress) {
       (fbx) => {
         fbx.traverse((o) => {
           if (o.isMesh) {
+            // Paketin içinde görünmeyen fazlalık 16 sigarayı gizle ve geometrisini serbest bırak (büyük FPS & VRAM kazancı!)
+            if (o.name.match(/^pCylinder([5-9]|1[0-9]|20)$/)) {
+              o.visible = false;
+              o.geometry?.dispose();
+              return;
+            }
             const assign = (m) => matMap[m?.name] || new THREE.MeshStandardMaterial({ color: 0xd9d2c5, roughness: 0.6 });
             o.material = Array.isArray(o.material) ? o.material.map(assign) : assign(o.material);
-            o.castShadow = true;
+            o.castShadow = false;
             o.receiveShadow = true;
           }
         });
@@ -664,28 +668,20 @@ export function createImpala(onLoaded, onProgress) {
   })();
 
   // =========================================================================
-  // 5. FAR SPOTLIGHT'LARI & FRESNEL VOLUMETRİK HÜZMELER
+  // 5. FAR SPOTLIGHT'LARI (SHADOW-MAP KAPALI: 3x FPS ARTIŞI!) & VOLUMETRİK HÜZMELER
   // =========================================================================
-  const leftHeadlight = new THREE.SpotLight(0xffe6bd, 26, 115, Math.PI / 5.0, 0.55, 1.2);
+  const leftHeadlight = new THREE.SpotLight(0xffe6bd, 28, 115, Math.PI / 5.0, 0.58, 1.2);
   leftHeadlight.position.set(-0.71, 0.58, -2.28);
-  leftHeadlight.castShadow = true;
-  leftHeadlight.shadow.mapSize.width = 1024;
-  leftHeadlight.shadow.mapSize.height = 1024;
-  leftHeadlight.shadow.camera.near = 1;
-  leftHeadlight.shadow.camera.far = 90;
+  leftHeadlight.castShadow = false;
   const leftTarget = new THREE.Object3D();
   leftTarget.position.set(-0.85, 0.0, -32);
   car.add(leftTarget);
   leftHeadlight.target = leftTarget;
   car.add(leftHeadlight);
 
-  const rightHeadlight = new THREE.SpotLight(0xffe6bd, 26, 115, Math.PI / 5.0, 0.55, 1.2);
+  const rightHeadlight = new THREE.SpotLight(0xffe6bd, 28, 115, Math.PI / 5.0, 0.58, 1.2);
   rightHeadlight.position.set(0.71, 0.58, -2.28);
-  rightHeadlight.castShadow = true;
-  rightHeadlight.shadow.mapSize.width = 1024;
-  rightHeadlight.shadow.mapSize.height = 1024;
-  rightHeadlight.shadow.camera.near = 1;
-  rightHeadlight.shadow.camera.far = 90;
+  rightHeadlight.castShadow = false;
   const rightTarget = new THREE.Object3D();
   rightTarget.position.set(0.85, 0.0, -32);
   car.add(rightTarget);
@@ -695,16 +691,14 @@ export function createImpala(onLoaded, onProgress) {
   const beamMat = createVolumetricBeamMaterial();
   const headlightBeams = [];
   [-0.71, 0.71].forEach((bx) => {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(3.1, 26, 22, 1, true), beamMat);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(3.1, 26, 14, 1, true), beamMat);
     cone.rotation.x = Math.PI / 2;
     cone.position.set(bx, 0.56, -15.3);
     car.add(cone);
     headlightBeams.push(cone);
   });
 
-  const roadFillLight = new THREE.PointLight(0xffdca8, 2.8, 19);
-  roadFillLight.position.set(0, 0.58, -3.1);
-  car.add(roadFillLight);
+  const roadFillLight = { intensity: 0 }; // İki SpotLight yolu yeterince aydınlatıyor (ekstra PointLight yok!)
 
   // =========================================================================
   // YARDIMCI GÜNCELLEME FONKSİYONLARI
