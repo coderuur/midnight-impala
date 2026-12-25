@@ -365,168 +365,44 @@ window.addEventListener('resize', () => {
 // =========================================================================
 // SOL EL KONUM & ANİMASYON GÜNCELLEME (SIFIR PER-FRAME ALLOCATION)
 // =========================================================================
-const restLocalPos = new THREE.Vector3();
-// Sigara için ağza yakın doğal çekiş pozisyonu (kamera: -0.36, 1.06, 0.24)
-const smokeHoldPos = new THREE.Vector3(-0.42, 0.96, -0.02);
-const smokeMouthPos = new THREE.Vector3(-0.37, 0.99, 0.07);
-// Viski şişesi için: önce koltuktan alış -> kameranın sol-önünde dik kaldırış -> ağza doğru eğerek yudum!
-const drinkGrabPos = new THREE.Vector3(-0.22, 0.72, -0.06);
-const drinkRaisePos = new THREE.Vector3(-0.43, 0.91, -0.06);
-const drinkSipPos = new THREE.Vector3(-0.37, 0.96, 0.04);
-const tempTipPos = new THREE.Vector3();
-const tempExhalePos = new THREE.Vector3(-0.36, 0.98, 0.00);
+const tempExhalePos = new THREE.Vector3(-0.36, 0.99, -0.05);
 const chaseCamTarget = new THREE.Vector3();
 
-function smoothstep01(x) {
-  const c = THREE.MathUtils.clamp(x, 0, 1);
-  return c * c * (3 - 2 * c);
-}
+function updateHandActions(dt, steerAngle) {
+  let tNorm = 0;
 
-function updateLeftHandAndSmoke(dt) {
-  const wheelRot = impala.steeringWheelGroup.rotation.z;
-  const tilt = impala.steerTiltX;
-  const rx = -0.185;
-  const ry = 0.070;
-  const cosR = Math.cos(wheelRot);
-  const sinR = Math.sin(wheelRot);
-  const rotX = rx * cosR - ry * sinR;
-  const rotY = rx * sinR + ry * cosR;
-
-  restLocalPos.set(
-    impala.steerCenter.x + rotX,
-    impala.steerCenter.y + rotY * Math.cos(tilt),
-    impala.steerCenter.z + 0.02 - rotY * Math.sin(tilt)
-  );
-
-  if (handAction === 'idle') {
-    impala.leftHandRig.position.copy(restLocalPos);
-    impala.leftHandRig.rotation.set(tilt, 0, wheelRot - 0.45);
-    impala.cigEmberMat.color.setHex(0xff5a14);
-
-    idleSmokeTimer += dt;
-    if (idleSmokeTimer > 0.34) {
-      idleSmokeTimer = 0;
-      tempTipPos.set(restLocalPos.x + 0.055, restLocalPos.y + 0.068, restLocalPos.z - 0.02);
-      impala.spawnSmokePuff(tempTipPos, 1, false);
-    }
-  } else if (handAction === 'smoke') {
+  if (handAction === 'smoke') {
     handActionTime += dt;
     const total = 2.25;
-    const t = Math.min(1, handActionTime / total);
+    tNorm = Math.min(1, handActionTime / total);
 
-    // 3 Aşamalı Gerçekçi Sigara Tutma & Çekme Animasyonu:
-    // 0.00..0.28: Direksiyondan kalkıp bileği yüze çevir (smokeHoldPos -> smokeMouthPos)
-    // 0.28..0.60: Ağza götür & derin nefes çek (kor alevlenir!)
-    // 0.60..1.00: Direksiyona geri inerken ön cama yoğun duman bulutu üfle!
-    if (t < 0.28) {
-      const k = smoothstep01(t / 0.28);
-      impala.leftHandRig.position.lerpVectors(restLocalPos, smokeHoldPos, k);
-      impala.leftHandRig.rotation.set(
-        THREE.MathUtils.lerp(tilt, 0.25, k),
-        THREE.MathUtils.lerp(0, 0.72, k),
-        THREE.MathUtils.lerp(wheelRot - 0.45, -0.35, k)
-      );
-    } else if (t < 0.60) {
-      const k = smoothstep01((t - 0.28) / 0.16);
-      const back = t > 0.48 ? smoothstep01((t - 0.48) / 0.12) : 0;
-      const pull = k * (1 - back * 0.35);
-      impala.leftHandRig.position.lerpVectors(smokeHoldPos, smokeMouthPos, pull);
-      impala.leftHandRig.rotation.set(
-        THREE.MathUtils.lerp(0.25, 0.42, pull),
-        THREE.MathUtils.lerp(0.72, 1.05, pull),
-        THREE.MathUtils.lerp(-0.35, -0.18, pull)
-      );
-    } else {
-      const k = smoothstep01((t - 0.60) / 0.40);
-      impala.leftHandRig.position.lerpVectors(smokeHoldPos, restLocalPos, k);
-      impala.leftHandRig.rotation.set(
-        THREE.MathUtils.lerp(0.25, tilt, k),
-        THREE.MathUtils.lerp(0.72, 0, k),
-        THREE.MathUtils.lerp(-0.35, wheelRot - 0.45, k)
-      );
-    }
-
-    const inhaling = t >= 0.26 && t <= 0.60;
-    impala.cigEmberMat.color.setHex(inhaling ? 0xffc238 : 0xff5a14);
-
-    if (!smokeExhaled && t >= 0.62) {
+    if (!smokeExhaled && tNorm >= 0.64) {
       smokeExhaled = true;
       impala.spawnSmokePuff(tempExhalePos, 11, true);
     }
-
-    if (t >= 1) {
+    if (tNorm >= 1) {
       handAction = 'idle';
+      tNorm = 0;
       btnSmoke.classList.remove('active');
     }
   } else if (handAction === 'drink') {
     handActionTime += dt;
     const total = 2.75;
-    const t = Math.min(1, handActionTime / total);
+    tNorm = Math.min(1, handActionTime / total);
 
-    // 4 Aşamalı Gerçekçi White Horse Viski Şişesi Tutma & Yudumlama Animasyonu:
-    // 0.00..0.16: El koltuğa uzanır, şişeyi kavrar
-    // 0.16..0.38: Şişeyi dik tutup ekranın sol-önüne kaldırır (etiket net görünür!)
-    // 0.38..0.72: Ağza yaklaştırıp bileği doğal şekilde geriye eğerek yudum alır!
-    // 0.72..1.00: Şişeyi aşağı indirip koltuğa bırakır ve direksiyona döner!
-    if (t < 0.16) {
-      const k = smoothstep01(t / 0.16);
-      impala.leftHandRig.position.lerpVectors(restLocalPos, drinkGrabPos, k);
-      impala.leftHandRig.rotation.set(
-        THREE.MathUtils.lerp(tilt, -0.15, k),
-        THREE.MathUtils.lerp(0, -0.35, k),
-        THREE.MathUtils.lerp(wheelRot - 0.45, -0.15, k)
-      );
-      impala.bottleGroup.visible = t > 0.10;
-      impala.setSeatBottleVisible(t <= 0.10);
-    } else if (t < 0.38) {
-      const k = smoothstep01((t - 0.16) / 0.22);
-      impala.bottleGroup.visible = true;
-      impala.setSeatBottleVisible(false);
-      impala.leftHandRig.position.lerpVectors(drinkGrabPos, drinkRaisePos, k);
-      impala.leftHandRig.rotation.set(
-        THREE.MathUtils.lerp(-0.15, 0.08, k),
-        THREE.MathUtils.lerp(-0.35, 0.22, k),
-        THREE.MathUtils.lerp(-0.15, -0.08, k)
-      );
-    } else if (t < 0.72) {
-      // Şişeyi ağza yaklaştır ve tabanını yukarı kaldırarak yudumla!
-      const sipArc = Math.sin(((t - 0.38) / 0.34) * Math.PI);
-      impala.leftHandRig.position.lerpVectors(drinkRaisePos, drinkSipPos, sipArc);
-      impala.leftHandRig.rotation.set(
-        0.08 - sipArc * 0.92, // Şişe ağzı yüze doğru eğilir, dibi yukarı kalkar!
-        0.22 + sipArc * 0.18,
-        -0.08 - sipArc * 0.15
-      );
-    } else if (t < 0.88) {
-      const k = smoothstep01((t - 0.72) / 0.16);
-      impala.leftHandRig.position.lerpVectors(drinkRaisePos, drinkGrabPos, k);
-      impala.leftHandRig.rotation.set(
-        THREE.MathUtils.lerp(0.08, -0.15, k),
-        THREE.MathUtils.lerp(0.22, -0.35, k),
-        THREE.MathUtils.lerp(-0.08, -0.15, k)
-      );
-    } else {
-      const k = smoothstep01((t - 0.88) / 0.12);
-      impala.bottleGroup.visible = false;
-      impala.setSeatBottleVisible(true);
-      impala.cigGroup.visible = true;
-      impala.leftHandRig.position.lerpVectors(drinkGrabPos, restLocalPos, k);
-      impala.leftHandRig.rotation.set(
-        THREE.MathUtils.lerp(-0.15, tilt, k),
-        THREE.MathUtils.lerp(-0.35, 0, k),
-        THREE.MathUtils.lerp(-0.15, wheelRot - 0.45, k)
-      );
-    }
+    const holdingBottle = tNorm >= 0.14 && tNorm <= 0.86;
+    impala.bottleGroup.visible = holdingBottle;
+    impala.setSeatBottleVisible(!holdingBottle);
+    impala.cigGroup.visible = !holdingBottle;
 
-    if (!drinkGulped && t >= 0.45) {
+    if (!drinkGulped && tNorm >= 0.45) {
       drinkGulped = true;
       audio.playDrinkGulp();
-      // İlk yudumdan itibaren hissedilen alkollülük seviyesi!
       drunkLevel = Math.min(1, drunkLevel + 0.42);
     }
-
-    if (t >= 1) {
+    if (tNorm >= 1) {
       handAction = 'idle';
+      tNorm = 0;
       impala.bottleGroup.visible = false;
       impala.setSeatBottleVisible(true);
       impala.cigGroup.visible = true;
@@ -534,7 +410,7 @@ function updateLeftHandAndSmoke(dt) {
     }
   }
 
-  impala.updateSmoke(dt);
+  impala.updateDriverArms(dt, steerAngle, handAction, tNorm);
 }
 
 // =========================================================================
@@ -550,8 +426,7 @@ function animate() {
   cinematicPass.uniforms.uTime.value = elapsed;
 
   if (!gameStarted) {
-    impala.driverGroup.visible = true;
-    impala.setCockpitHandsVisible(false);
+    impala.setFirstPersonMode(false, false);
     impala.updateGhostRiderFlames(elapsed, false);
     world.update(dt, 10, elapsed);
     const angle = elapsed * 0.28;
@@ -607,9 +482,9 @@ function animate() {
     (0.4 + phys.speedMps / 78);
   impala.bodyGroup.position.y = vib;
 
-  // --- 3. GERÇEK DİREKSİYON, SOL EL & GHOST RIDER ALEVLERİ ---
+  // --- 3. GERÇEK DİREKSİYON, GERÇEK GHOST RIDER KOLLARI & ALEVLER ---
   impala.setSteeringAngle(phys.steerAngle * 0.78);
-  updateLeftHandAndSmoke(dt);
+  updateHandActions(dt, phys.steerAngle);
 
   const speedRatio = Math.min(1, phys.speedMps / 78);
 
@@ -689,18 +564,17 @@ function animate() {
   camera.up.set(0, 1, 0);
 
   if (cameraMode === 0) {
-    impala.driverGroup.visible = false;
-    impala.setCockpitHandsVisible(true);
+    // 1. ŞAHIS FULL-BODY FPS KOKPİT — Gerçek Ghost Rider'ın kendi kolları & elleri açık, sadece kafası gizli!
+    impala.setFirstPersonMode(true, false);
     camera.position.set(
       phys.x - 0.36 + shakeX * 0.35,
-      1.06 + vib + drunkBobY + shakeY * 0.35,
-      0.24
+      1.08 + vib + drunkBobY + shakeY * 0.35,
+      0.16
     );
-    camera.lookAt(phys.x - 0.36 - phys.steerAngle * 0.48, 0.84 + phys.pitch * 3.5, -14);
+    camera.lookAt(phys.x - 0.36 - phys.steerAngle * 0.48, 0.86 + phys.pitch * 3.5, -12);
     camera.rotation.z += drunkRoll + phys.roll * 0.32;
   } else if (cameraMode === 1) {
-    impala.driverGroup.visible = true;
-    impala.setCockpitHandsVisible(false);
+    impala.setFirstPersonMode(false, false);
     const zPull = phys.turboActive ? 7.2 : 6.4;
     chaseCamTarget.set(phys.x * 0.85 - phys.driftAngle * 2.2 + shakeX, 2.08 + shakeY, zPull);
     if (cameraJustSwitched) {
@@ -711,14 +585,12 @@ function animate() {
     camera.lookAt(phys.x, 0.95, -14);
     camera.rotation.z += drunkRoll * 0.55;
   } else if (cameraMode === 2) {
-    impala.driverGroup.visible = false;
-    impala.setCockpitHandsVisible(false);
+    impala.setFirstPersonMode(false, true);
     camera.position.set(phys.x + shakeX * 0.4, 1.38 + vib + shakeY * 0.4, -0.55);
     camera.lookAt(phys.x - phys.steerAngle * 0.6, 0.95 + phys.pitch * 4, -28);
     camera.rotation.z += phys.roll * 0.25 + drunkRoll * 0.6;
   } else {
-    impala.driverGroup.visible = true;
-    impala.setCockpitHandsVisible(false);
+    impala.setFirstPersonMode(false, false);
     const cineX = THREE.MathUtils.clamp(phys.x - 1.75, -4.3, 4.3);
     camera.position.set(cineX + shakeX, 1.48 + shakeY, -4.35);
     camera.lookAt(phys.x - 0.25, 0.98, 0.25);

@@ -4,26 +4,20 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { ColladaLoader } from 'three/examples/jsm/loaders/ColladaLoader.js';
 import { createFlameShaderMaterial, createVolumetricBeamMaterial } from './shaders.js';
 
-/**
- * Yumuşak duman dokusu (sol elde sigara dumanı için)
- */
 function createSmokeTexture() {
   const c = document.createElement('canvas');
   c.width = 64;
   c.height = 64;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-  g.addColorStop(0, 'rgba(220, 224, 232, 0.78)');
-  g.addColorStop(0.5, 'rgba(170, 178, 190, 0.32)');
+  g.addColorStop(0, 'rgba(220, 224, 232, 0.80)');
+  g.addColorStop(0.5, 'rgba(170, 178, 190, 0.34)');
   g.addColorStop(1, 'rgba(120, 125, 135, 0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
 
-/**
- * Kemikleri dünya ekseninde döndürme yardımcısı (Ghost Rider sürüş pozu için)
- */
 function rotateBoneWorld(root, bone, axisVec, angleRad) {
   if (!bone || !bone.parent) return;
   root.updateMatrixWorld(true);
@@ -34,11 +28,19 @@ function rotateBoneWorld(root, bone, axisVec, angleRad) {
   bone.quaternion.premultiply(qLocalDelta);
 }
 
+function smoothstep01(x) {
+  const c = THREE.MathUtils.clamp(x, 0, 1);
+  return c * c * (3 - 2 * c);
+}
+
 /**
  * Gerçek 3D 1967 Chevrolet Impala (.glb)
- * + Tam Sürücü Koltuğuna Matematiksel Hizalı Ghost Rider (.fbx rigged + kovboy şapkası + GPU alev)
- * + 1. Şahıs FPS Kokpit Ghost Rider Kolları (Zincirli/Zımbalı Deri Ceket + Yanan Sigara + White Horse Viski)
- * + Ön Göğüs Üstünde Sıfır-Donmalı Dokulu 3D Sigara Paketi
+ * + TAM VÜCUT GERÇEK 3D GHOST RIDER (.fbx rigged — Hem FPS Kokpitte Hem Dış Kamerada!)
+ *   - calculateInverses() ile bozuk FBX bindMatrix düzeltildi (milimetrik hizalama!)
+ *   - FPS Kokpitte sadece kafa gizlenir; gerçek Ghost Rider kolları, zincirli sağ bilek,
+ *     zımbalı sol bilek ve 5 parmaklı gerçek eller direksiyonu kavrar!
+ *   - Sigara (F) ve White Horse Viski Şişesi (G) DOĞRUDAN bones.LeftHand kemiğine bağlı
+ *     ve gerçek sol kol/dirsek/bilek/parmak kemikleriyle quaternion slerp animasyonlu!
  */
 export function createImpala(onLoaded, onProgress) {
   const car = new THREE.Group();
@@ -47,14 +49,10 @@ export function createImpala(onLoaded, onProgress) {
 
   const MODEL_SCALE = 8.70;
   const MODEL_Y_OFFSET = 0.348;
-  const STEER_CENTER = new THREE.Vector3(-0.357, 0.844, -0.322);
   const STEER_TILT_X = -0.36;
 
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdce2eb, metalness: 0.94, roughness: 0.12 });
-  const boneMat = new THREE.MeshLambertMaterial({ color: 0xe6d8be });
   const hatMat = new THREE.MeshLambertMaterial({ color: 0x120f11 });
-  const leatherSleeveMat = new THREE.MeshStandardMaterial({ color: 0x181518, roughness: 0.55, metalness: 0.25 });
-  const gloveMat = new THREE.MeshStandardMaterial({ color: 0x111013, roughness: 0.65, metalness: 0.18 });
 
   let glbSteeringPivot = null;
   let glbLampMaterials = [];
@@ -63,11 +61,8 @@ export function createImpala(onLoaded, onProgress) {
 
   const texLoader = new THREE.TextureLoader();
 
-  // Tüm ana modellerin yüklenme takibi (oyun başladıktan sonra parse donması olmasın!)
   let pendingLoads = 3; // Impala GLB + Ghost Rider FBX + Whisky DAE
-  let carProgress = 0;
   let loadedFired = false;
-
   function markOneLoaded() {
     pendingLoads--;
     if (pendingLoads <= 0 && !loadedFired) {
@@ -83,7 +78,7 @@ export function createImpala(onLoaded, onProgress) {
   bodyGroup.add(modelHolder);
 
   const gltfLoader = new GLTFLoader();
-  const modelUrl = './models/chevrolet_impala_1967.glb?v=180';
+  const modelUrl = './models/chevrolet_impala_1967.glb?v=200';
 
   function loadCarModel(attempt = 1) {
     gltfLoader.load(
@@ -102,7 +97,6 @@ export function createImpala(onLoaded, onProgress) {
           if (obj.isMesh) {
             obj.castShadow = false;
             obj.receiveShadow = false;
-
             const mat = obj.material;
             if (!mat) return;
 
@@ -114,21 +108,18 @@ export function createImpala(onLoaded, onProgress) {
               mat.metalness = 0.15;
               obj.renderOrder = 2;
             }
-
             if (mat.name === 'UpCar_M1') {
               mat.metalness = Math.max(mat.metalness ?? 0.5, 0.72);
               mat.roughness = Math.min(mat.roughness ?? 0.4, 0.24);
               if (cachedEnvMap) mat.envMap = cachedEnvMap;
               envReflectiveMats.push(mat);
             }
-
             if (mat.name === 'Chrome_M' || mat.name === 'FrontChromes_M') {
               mat.metalness = 0.92;
               mat.roughness = 0.16;
               if (cachedEnvMap) mat.envMap = cachedEnvMap;
               envReflectiveMats.push(mat);
             }
-
             if (obj.name.includes('LampBulb')) {
               const bulbMat = mat.clone();
               bulbMat.emissive = new THREE.Color(0xffe6b8);
@@ -136,7 +127,6 @@ export function createImpala(onLoaded, onProgress) {
               obj.material = bulbMat;
               glbLampMaterials.push(bulbMat);
             }
-
             if (obj.name.includes('ColorLamp')) {
               const stopMat = mat.clone();
               stopMat.emissive = new THREE.Color(0xff1818);
@@ -163,7 +153,6 @@ export function createImpala(onLoaded, onProgress) {
           glbSteeringPivot = pivot;
         }
 
-        // Statik GLB düğümlerinde her kare matris hesabını dondur (büyük CPU kazancı)
         root.traverse((obj) => {
           if (obj !== donutNode && obj !== glbSteeringPivot) {
             obj.updateMatrix();
@@ -175,8 +164,7 @@ export function createImpala(onLoaded, onProgress) {
       },
       (xhr) => {
         if (onProgress && xhr.total > 0) {
-          carProgress = Math.min(95, Math.round((xhr.loaded / xhr.total) * 95));
-          onProgress(carProgress);
+          onProgress(Math.min(95, Math.round((xhr.loaded / xhr.total) * 95)));
         }
       },
       (err) => {
@@ -189,7 +177,7 @@ export function createImpala(onLoaded, onProgress) {
   loadCarModel();
 
   // =========================================================================
-  // 2. ARKA STOP IŞIĞI, EGZOZ TURBO ALEVLERİ & KOKPİT IŞIKLARI
+  // 2. ARKA STOP IŞIĞI, EGZOZ TURBO ALEVLERİ, KOKPİT IŞIĞI & DİKİZ AYNASI HAÇI
   // =========================================================================
   const tailGlow = new THREE.PointLight(0xff1a1a, 2.2, 7.5);
   tailGlow.position.set(0, 0.70, 2.95);
@@ -223,12 +211,11 @@ export function createImpala(onLoaded, onProgress) {
   turboLight.visible = false;
   bodyGroup.add(turboLight);
 
-  // Kokpit loş ışığı (direksiyon, Ghost Rider kolları, sigara paketi ve göğüs net görünsün!)
-  const dashLight = new THREE.PointLight(0x9be8b0, 1.35, 2.2);
-  dashLight.position.set(-0.24, 0.98, -0.26);
+  // Kokpit içi sıcak/yeşil loş ışık — gerçek Ghost Rider elleri, sigara ve şişe net görünsün!
+  const dashLight = new THREE.PointLight(0xbbe8cc, 1.55, 2.5);
+  dashLight.position.set(-0.28, 1.02, -0.18);
   bodyGroup.add(dashLight);
 
-  // Dikiz aynası altında sallanan krom zincir haç
   const charmPivot = new THREE.Group();
   charmPivot.position.set(0, 1.155, -0.392);
   const charmCord = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.095, 6), chromeMat);
@@ -243,141 +230,62 @@ export function createImpala(onLoaded, onProgress) {
   bodyGroup.add(charmPivot);
 
   // =========================================================================
-  // 3. 1. ŞAHIS FPS GHOST RIDER KOLLARI (ZİNCİRLİ / ZIMBALI DERİ CEKET + SİGARA + VİSKİ)
+  // 3. SİGARA, ÖN GÖĞÜS SİGARA PAKETİ & WHITE HORSE VİSKİ ŞİŞESİ
+  // (Sigara ve Elde Viski DOĞRUDAN Ghost Rider'ın gerçek bones.LeftHand kemiğine takılacak!)
   // =========================================================================
-  const handsMount = new THREE.Group();
-  handsMount.position.copy(STEER_CENTER);
-  handsMount.rotation.x = STEER_TILT_X;
-  bodyGroup.add(handsMount);
-
-  /**
-   * 1. Şahıs FPS görünümde direksiyonu tutan gerçekçi Ghost Rider kolu:
-   * - Siyah deri eldiven + kemik parmak boğumları
-   * - Kalın siyah deri ceket ön kolu (omza kadar uzanan)
-   * - Sağ kolda sarılı metal Ghost Rider zinciri, sol kolda metal zımbalı bileklik!
-   */
-  function createGhostRiderFpsArm(side) {
-    const arm = new THREE.Group();
-
-    // Eldivenli el (direksiyon simidini kavrar)
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.068, 0.036), gloveMat);
-    arm.add(palm);
-
-    // 4 kavrayan eldivenli + kemik eklemli parmak
-    for (let i = 0; i < 4; i++) {
-      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.008, 0.058, 6), gloveMat);
-      f.position.set(-0.024 + i * 0.016, 0.036, -0.022);
-      f.rotation.x = Math.PI / 2.1;
-      arm.add(f);
-
-      // Parmak boğumunda küçük kemik/metal çıkıntı
-      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 6, 6), boneMat);
-      knuckle.position.set(-0.024 + i * 0.016, 0.024, -0.014);
-      arm.add(knuckle);
-    }
-
-    // Başparmak
-    const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0085, 0.044, 6), gloveMat);
-    thumb.position.set(-side * 0.040, 0.012, -0.010);
-    thumb.rotation.z = side * 0.72;
-    arm.add(thumb);
-
-    // Kalın siyah deri ceket ön kolu (omza/kameranın altına kadar uzanır — kesik görünmez!)
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.058, 0.44, 10), leatherSleeveMat);
-    forearm.position.set(side * 0.025, -0.14, 0.19);
-    forearm.rotation.x = Math.PI / 2.55;
-    forearm.rotation.z = -side * 0.14;
-    arm.add(forearm);
-
-    if (side === 1) {
-      // SAĞ KOL: Ghost Rider'ın bileğine sarılı metal zincir halkaları!
-      for (let c = 0; c < 4; c++) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.009, 6, 12), chromeMat);
-        ring.position.set(0.012, -0.045 - c * 0.030, 0.075 + c * 0.036);
-        ring.rotation.x = 0.55;
-        ring.rotation.y = c * 0.35;
-        arm.add(ring);
-      }
-    } else {
-      // SOL KOL: Ghost Rider'ın zımbalı siyah deri bilekliği (prev.png ile birebir!)
-      const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.055, 0.12, 10), gloveMat);
-      bracer.position.set(-0.015, -0.075, 0.105);
-      bracer.rotation.x = Math.PI / 2.55;
-      bracer.rotation.z = 0.14;
-      arm.add(bracer);
-
-      for (let s = 0; s < 4; s++) {
-        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.010, 0.028, 6), chromeMat);
-        spike.position.set(-0.058, -0.045 - s * 0.024, 0.072 + s * 0.028);
-        spike.rotation.z = Math.PI / 2.1;
-        arm.add(spike);
-      }
-    }
-
-    return arm;
-  }
-
-  // Sağ Ghost Rider kolu direksiyonun sağında (2 yönü)
-  const rightHand = createGhostRiderFpsArm(1);
-  rightHand.position.set(0.185, 0.068, 0.02);
-  rightHand.rotation.z = 0.42;
-  handsMount.add(rightHand);
-
-  // Sol Ghost Rider kolu (normalde direksiyonun 10 yönünde; F: sigara, G: viski!)
-  const leftHandRig = new THREE.Group();
-  bodyGroup.add(leftHandRig);
-
-  const leftHand = createGhostRiderFpsArm(-1);
-  leftHandRig.add(leftHand);
-
-  // --- SOL ELDE NET GÖRÜNEN YANAN SİGARA (İŞARET & ORTA PARMAK ARASINDA DOĞAL TUTUŞ!) ---
-  const cigGroup = new THREE.Group();
-  // İşaret (i=1) ve orta parmak (i=2) arasında V-tutuşu: filtre elin içine/ağza doğru, kor dışa-yukarı!
-  cigGroup.position.set(0.008, 0.044, -0.022);
-  cigGroup.rotation.set(0.18, -0.35, 0.42);
-
   const cigFilterTex = texLoader.load('./models/cig/filter.jpg');
   cigFilterTex.colorSpace = THREE.SRGBColorSpace;
+
+  // --- GERÇEK GHOST RIDER SOL ELİNE TAKILACAK SİGARA ---
+  // LeftHand lokal ölçeği 0.748 olduğu için 1/0.748 = 1.337 çarpanıyla tam gerçek boyut!
+  const HAND_INV_SCALE = 1 / (1.90 * 0.393701);
+
+  const cigGroup = new THREE.Group();
+  // LeftHand lokalinde Index2 ([0.17,-0.072,-0.008]) ile Middle2 ([0.18,-0.027,-0.003]) TAM ORTASI!
+  cigGroup.position.set(0.165, -0.048, -0.006);
+  // Sigara ekseni (+X filtre ucu avuç/ağız yönü -Y, kor ucu dışa-yukarı +Z/+Y)
+  cigGroup.rotation.set(0.15, 0.20, -1.25);
+  cigGroup.scale.setScalar(HAND_INV_SCALE);
+
   const cigFilter = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0058, 0.0058, 0.030, 10),
+    new THREE.CylinderGeometry(0.0052, 0.0052, 0.028, 10),
     new THREE.MeshLambertMaterial({ map: cigFilterTex, color: 0xd9964c })
   );
   cigFilter.rotation.z = Math.PI / 2;
-  cigFilter.position.x = -0.020; // Filtre ucu içe/ağza bakar
+  cigFilter.position.x = -0.022;
   cigGroup.add(cigFilter);
 
   const cigPaper = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0058, 0.0058, 0.068, 10),
+    new THREE.CylinderGeometry(0.0052, 0.0052, 0.064, 10),
     new THREE.MeshLambertMaterial({ color: 0xf4efe6 })
   );
   cigPaper.rotation.z = Math.PI / 2;
-  cigPaper.position.x = 0.029;
+  cigPaper.position.x = 0.024;
   cigGroup.add(cigPaper);
 
   const cigAsh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0056, 0.0058, 0.011, 8),
+    new THREE.CylinderGeometry(0.0050, 0.0052, 0.010, 8),
     new THREE.MeshLambertMaterial({ color: 0x45454a })
   );
   cigAsh.rotation.z = Math.PI / 2;
-  cigAsh.position.x = 0.068;
+  cigAsh.position.x = 0.061;
   cigGroup.add(cigAsh);
 
   const cigEmberMat = new THREE.MeshBasicMaterial({ color: 0xff5a14 });
-  const cigEmber = new THREE.Mesh(new THREE.SphereGeometry(0.0078, 8, 8), cigEmberMat);
-  cigEmber.position.x = 0.074;
+  const cigEmber = new THREE.Mesh(new THREE.SphereGeometry(0.0072, 8, 8), cigEmberMat);
+  cigEmber.position.x = 0.067;
   cigGroup.add(cigEmber);
 
-  const cigLight = { intensity: 0.4 };
-  leftHand.add(cigGroup);
-
-  // --- SOL ELDEKİ GERÇEK WHITE HORSE VİSKİ ŞİŞESİ (AVUÇ İÇİNDE DOĞAL KAVRAYIŞ!) ---
+  // --- GERÇEK GHOST RIDER SOL AVUÇ İÇİNE TAKILACAK WHITE HORSE VİSKİ ŞİŞESİ ---
   const bottleGroup = new THREE.Group();
-  // Şişe parmakların tam avuç içinde dik durur (ağzı +Y yukarı, dibi -Y aşağı)
-  bottleGroup.position.set(0.004, 0.026, -0.044);
-  bottleGroup.rotation.set(0.08, 0.35, -0.06);
+  // LeftHand avuç içi: X=0.115 (avuç ortası), Y=-0.040, Z=-0.048 (avuç içi -Z yönü)
+  // LeftHand lokal +Z dünya yukarı (+Y) olduğu için şişenin +Y boyunu +Z'ye çeviriyoruz (rotation.x = +PI/2)!
+  bottleGroup.position.set(0.115, -0.042, -0.048);
+  bottleGroup.rotation.set(Math.PI / 2, 0, 0);
+  bottleGroup.scale.setScalar(HAND_INV_SCALE);
   bottleGroup.visible = false;
-  leftHand.add(bottleGroup);
 
+  // Yan koltukta duran White Horse şişesi
   const seatBottleGroup = new THREE.Group();
   seatBottleGroup.position.set(0.28, 0.56, 0.02);
   seatBottleGroup.rotation.set(0.05, -0.45, -0.04);
@@ -394,7 +302,7 @@ export function createImpala(onLoaded, onProgress) {
       map: wAlbedo,
       roughnessMap: wRough,
       metalnessMap: wMetal,
-      roughness: 0.25,
+      roughness: 0.24,
       metalness: 0.18,
     });
 
@@ -413,11 +321,13 @@ export function createImpala(onLoaded, onProgress) {
           }
         });
 
+        // Sol elde 15 cm gerçekçi şişe (etiket net görünür, avuçta tam durur!)
         const handModel = sceneObj.clone();
-        handModel.scale.set(0.058, 0.068, 0.058);
-        handModel.position.set(0, 0.02, 0);
+        handModel.scale.set(0.064, 0.075, 0.064);
+        handModel.position.set(0, 0.015, 0);
         bottleGroup.add(handModel);
 
+        // Yan koltukta 18.5 cm şişe
         const seatModel = sceneObj.clone();
         seatModel.scale.set(0.085, 0.092, 0.085);
         seatModel.position.set(0, 0.092, 0);
@@ -433,10 +343,9 @@ export function createImpala(onLoaded, onProgress) {
     );
   })();
 
-  // --- ÖN GÖĞÜS ÜSTÜNDE SIFIR-DONMALI GERÇEK DOKULU 3D SİGARA PAKETİ (y = 0.972 -> TAM ÜSTTE!) ---
+  // --- ÖN GÖĞÜS ÜSTÜNDE DOKULU 3D SİGARA PAKETİ ---
   (function buildTexturedCigarettePack() {
     const packGroup = new THREE.Group();
-    // Desktop_LP üst yüzeyi y = 0.966 -> 0.972 tam göğsün üstüne oturur, kokpitten net görünür!
     packGroup.position.set(-0.04, 0.972, -0.56);
     packGroup.rotation.set(0, -0.42, 0);
 
@@ -453,7 +362,6 @@ export function createImpala(onLoaded, onProgress) {
     const filtMat = new THREE.MeshLambertMaterial({ map: cigFilterTex, color: 0xd9964c });
     const tobMat = new THREE.MeshLambertMaterial({ map: tobaccoTex });
 
-    // Ana paket kutusu (6.2cm en x 9.0cm boy x 2.6cm derinlik — yatık veya hafif eğik açık paket!)
     const boxBody = new THREE.Mesh(
       new THREE.BoxGeometry(0.062, 0.072, 0.026),
       [caseMat, caseMat, innerMat, caseMat, stickerMat, caseMat]
@@ -461,20 +369,17 @@ export function createImpala(onLoaded, onProgress) {
     boxBody.position.y = 0.036;
     packGroup.add(boxBody);
 
-    // Geriye açılmış üst kapak
     const lid = new THREE.Mesh(new THREE.BoxGeometry(0.063, 0.024, 0.027), caseMat);
     lid.position.set(0, 0.082, 0.012);
     lid.rotation.x = -0.78;
     packGroup.add(lid);
 
-    // Paketin içinden dışarı çıkmış 4 adet sigara ucu
     for (let i = 0; i < 4; i++) {
       const cMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.035, 8), filtMat);
       cMesh.position.set(-0.018 + i * 0.012, 0.076 + (i === 1 ? 0.012 : 0), -0.002);
       packGroup.add(cMesh);
     }
 
-    // Paketin hemen yanında göğüste duran 1 ekstra sigara
     const spareCig = new THREE.Group();
     spareCig.position.set(0.056, 0.006, 0.018);
     spareCig.rotation.y = 0.55;
@@ -549,15 +454,15 @@ export function createImpala(onLoaded, onProgress) {
   }
 
   // =========================================================================
-  // 4. GERÇEK 3D GHOST RIDER SÜRÜCÜ (NODE-VERIFIED SKİNNED HİZALAMA: TAM KOLTUKTA!)
+  // 4. TAM VÜCUT GERÇEK 3D GHOST RIDER (calculateInverses + FPS FULL-BODY KOLLAR!)
   // =========================================================================
   const driverGroup = new THREE.Group();
-  driverGroup.position.set(-0.36, 0.56, 0.16);
+  // z = 0.08 -> gerçek Ghost Rider elleri tam z = -0.32 direksiyon simidinde!
+  driverGroup.position.set(-0.36, 0.56, 0.08);
   bodyGroup.add(driverGroup);
 
-  // Kafa aksesuar grubu (Siyah Kovboy Şapkası + GPU Alev Tacı) — Tam kurukafa merkezinde (0, 0.50, 0)!
   const skullGroup = new THREE.Group();
-  skullGroup.position.set(0, 0.50, 0.0);
+  skullGroup.position.set(0, 0.473, 0.047);
   driverGroup.add(skullGroup);
 
   const skullFlameShaderMat = createFlameShaderMaterial({
@@ -594,9 +499,9 @@ export function createImpala(onLoaded, onProgress) {
   skullFireLight.position.set(0, 0.12, -0.04);
   skullGroup.add(skullFireLight);
 
-  // Siyah Kovboy Şapkası (Gerçek Ghost Rider kafasının tam üstünde!)
+  // Siyah Kovboy Şapkası
   const cowboyHat = new THREE.Group();
-  cowboyHat.position.set(0, 0.088, 0.0);
+  cowboyHat.position.set(0, 0.095, -0.01);
   cowboyHat.rotation.x = 0.06;
 
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.23, 0.016, 18), hatMat);
@@ -615,8 +520,12 @@ export function createImpala(onLoaded, onProgress) {
   cowboyHat.add(hatBand);
   skullGroup.add(cowboyHat);
 
-  // Gerçek Ghost Rider FBX yükleyici — Matematiksel Hips & Head Hizalamalı!
-  let ghostHeadBone = null;
+  // Kemik & Poz Referansları (Slerp animasyonları için önceden hesaplanmış Quaternion'lar!)
+  let ghostBones = null;
+  let ghostPoses = null;
+  let fingerCurlBones = [];
+  let fingerRestQuats = [];
+
   (function loadGhostRiderCharacter() {
     const fbxLoader = new FBXLoader();
     const grDiff = texLoader.load('./models/ghost-rider/diff.jpg');
@@ -628,7 +537,7 @@ export function createImpala(onLoaded, onProgress) {
       map: grDiff,
       emissive: new THREE.Color(0xff5a14),
       emissiveMap: grEmiss,
-      emissiveIntensity: 2.4,
+      emissiveIntensity: 2.2,
     });
 
     const skullMat = new THREE.MeshLambertMaterial({
@@ -642,6 +551,8 @@ export function createImpala(onLoaded, onProgress) {
       './models/ghost-rider/ghost_rider.fbx',
       (fbx) => {
         const bones = {};
+        let mainMesh = null;
+
         fbx.traverse((o) => {
           if (o.isBone) bones[o.name] = o;
           if (o.isMesh) {
@@ -649,6 +560,7 @@ export function createImpala(onLoaded, onProgress) {
               o.visible = false;
               return;
             }
+            if (o.isSkinnedMesh && o.name.includes('Classic_Mesh')) mainMesh = o;
             o.castShadow = false;
             o.receiveShadow = false;
             o.frustumCulled = false;
@@ -662,38 +574,130 @@ export function createImpala(onLoaded, onProgress) {
           }
         });
 
-        ghostHeadBone = bones.Head || null;
+        // KRİTİK DÜZELTME: Bozuk FBX boneInverses matrisini gerçek geometriyle %100 eşitle!
+        fbx.updateMatrixWorld(true);
+        if (mainMesh && mainMesh.skeleton) {
+          mainMesh.skeleton.calculateInverses();
+          mainMesh.bind(mainMesh.skeleton, mainMesh.matrixWorld);
+        }
 
-        // NODE-VERIFIED %100 KESİN HİZALAMA:
-        // Ghost Rider'ın REST skinned mesh'i +X'e bakıyor, omuzları Z ekseninde (-0.63..-0.04),
-        // kurukafası [-0.0034, 0.6812, -0.3404].
-        // rotation.y = +PI/2 ile yüz TAM -Z (yola doğru) bakar!
-        const GR_SCALE = 1.85;
+        // driverGroup içine yerleştir: rotation.y = PI (yüz tam -Z ileri!), scale = 1.90
         const grWrap = new THREE.Group();
-        grWrap.rotation.y = Math.PI / 2;
-        grWrap.scale.setScalar(GR_SCALE);
-        grWrap.position.set(0.3404 * GR_SCALE, 0.50 - 0.6812 * GR_SCALE, -0.0034 * GR_SCALE);
+        grWrap.rotation.y = Math.PI;
+        grWrap.scale.setScalar(1.90);
         grWrap.add(fbx);
         driverGroup.add(grWrap);
 
-        // Kemikleri doğrudan driverGroup (+Y yukarı, -Z ileri, -X sol, +X sağ) uzayında bük!
-        // Böylece ne sol kapıdan dışarı kol sarkar ne kaputtan bacak çıkar!
-        rotateBoneWorld(driverGroup, bones.LeftUpLeg, new THREE.Vector3(1, 0, 0), 1.42);
-        rotateBoneWorld(driverGroup, bones.RightUpLeg, new THREE.Vector3(1, 0, 0), 1.42);
+        // Hips kemiğini driverGroup lokal (0, 0, 0) noktasına tam oturt!
+        driverGroup.updateMatrixWorld(true);
+        if (bones.Hips) {
+          const hipsW = new THREE.Vector3();
+          bones.Hips.getWorldPosition(hipsW);
+          grWrap.position.sub(driverGroup.worldToLocal(hipsW));
+          driverGroup.updateMatrixWorld(true);
+        }
+
+        // 1. OTURMA POZU (Bacaklar pedallara, koltukta tam oturur)
+        rotateBoneWorld(driverGroup, bones.LeftUpLeg, new THREE.Vector3(1, 0, 0), 1.45);
+        rotateBoneWorld(driverGroup, bones.RightUpLeg, new THREE.Vector3(1, 0, 0), 1.45);
         rotateBoneWorld(driverGroup, bones.LeftLeg, new THREE.Vector3(1, 0, 0), -1.55);
         rotateBoneWorld(driverGroup, bones.RightLeg, new THREE.Vector3(1, 0, 0), -1.55);
 
-        // Kolları öne (-Z direksiyona) ve aşağı-içe getir (kapıların tam içinde!)
-        rotateBoneWorld(driverGroup, bones.LeftArm, new THREE.Vector3(0, 1, 0), -1.15);
-        rotateBoneWorld(driverGroup, bones.LeftArm, new THREE.Vector3(0, 0, 1), 0.52);
-        rotateBoneWorld(driverGroup, bones.LeftForeArm, new THREE.Vector3(0, 1, 0), -0.32);
+        // 2. DİREKSİYON SÜRÜŞ POZU (Node.js ile doğrulandı: Eller tam direksiyon simidinde!)
+        rotateBoneWorld(driverGroup, bones.LeftArm, new THREE.Vector3(0, 0, 1), -0.72);
+        rotateBoneWorld(driverGroup, bones.LeftArm, new THREE.Vector3(0, 1, 0), -1.28);
+        rotateBoneWorld(driverGroup, bones.LeftForeArm, new THREE.Vector3(0, 1, 0), -0.18);
+        rotateBoneWorld(driverGroup, bones.LeftForeArm, new THREE.Vector3(1, 0, 0), 0.15);
 
-        rotateBoneWorld(driverGroup, bones.RightArm, new THREE.Vector3(0, 1, 0), 1.15);
-        rotateBoneWorld(driverGroup, bones.RightArm, new THREE.Vector3(0, 0, 1), -0.52);
-        rotateBoneWorld(driverGroup, bones.RightForeArm, new THREE.Vector3(0, 1, 0), 0.32);
+        rotateBoneWorld(driverGroup, bones.RightArm, new THREE.Vector3(0, 0, 1), 0.72);
+        rotateBoneWorld(driverGroup, bones.RightArm, new THREE.Vector3(0, 1, 0), 1.28);
+        rotateBoneWorld(driverGroup, bones.RightForeArm, new THREE.Vector3(0, 1, 0), 0.18);
+        rotateBoneWorld(driverGroup, bones.RightForeArm, new THREE.Vector3(1, 0, 0), 0.15);
 
-        // Kovboy şapkası ve alev tacı tam kurukafa merkezinde (0, 0.50, 0) kilitli!
-        skullGroup.position.set(0, 0.50, 0.0);
+        // Sağ el parmaklarını direksiyonu kavrar gibi hafif kıvır
+        for (const fn of ['RightHandIndex1','RightHandIndex2','RightHandMiddle1','RightHandMiddle2','RightHandRing1','RightHandRing2','RightHandPinky1','RightHandPinky2']) {
+          if (bones[fn]) bones[fn].rotation.y -= 0.45;
+        }
+
+        // Sol el parmaklarını kaydet (sigara / şişe tutuşuna göre dinamik kıvrılacak!)
+        const leftFingerNames = [
+          'LeftHandIndex1','LeftHandIndex2','LeftHandMiddle1','LeftHandMiddle2',
+          'LeftHandRing1','LeftHandRing2','LeftHandPinky1','LeftHandPinky2',
+          'LeftHandThumb1','LeftHandThumb2'
+        ];
+        fingerCurlBones = leftFingerNames.map((n) => bones[n]).filter(Boolean);
+        fingerRestQuats = fingerCurlBones.map((b) => b.quaternion.clone());
+
+        // Sigara & White Horse Viski Şişesini DOĞRUDAN GERÇEK Ghost Rider LeftHand kemiğine bağla!
+        if (bones.LeftHand) {
+          bones.LeftHand.add(cigGroup);
+          bones.LeftHand.add(bottleGroup);
+        }
+
+        // Kafa aksesuarını (kovboy şapkası + GPU alev) gerçek Head kemiğine hizala!
+        if (bones.Head) {
+          driverGroup.updateMatrixWorld(true);
+          const headW = new THREE.Vector3();
+          bones.Head.getWorldPosition(headW);
+          skullGroup.position.copy(driverGroup.worldToLocal(headW));
+        }
+
+        // --- ÖNCEDEN HESAPLANMIŞ SOL KOL ANIMASYON POZLARI (NODE-VERIFIED QUATERNIONLAR!) ---
+        const snapLeft = () => ({
+          arm: bones.LeftArm.quaternion.clone(),
+          fore: bones.LeftForeArm.quaternion.clone(),
+          hand: bones.LeftHand.quaternion.clone(),
+        });
+        const applyLeft = (p) => {
+          bones.LeftArm.quaternion.copy(p.arm);
+          bones.LeftForeArm.quaternion.copy(p.fore);
+          bones.LeftHand.quaternion.copy(p.hand);
+        };
+
+        const drivePose = snapLeft();
+        const rightDrivePose = {
+          arm: bones.RightArm.quaternion.clone(),
+          fore: bones.RightForeArm.quaternion.clone(),
+        };
+
+        // SMOKE POSE: LeftHand -> [-0.424, 1.016, -0.018], Index1 -> [-0.328, 0.988, -0.001] (tam ağızda!)
+        rotateBoneWorld(driverGroup, bones.LeftArm, new THREE.Vector3(1, 0, 0), 0.25);
+        rotateBoneWorld(driverGroup, bones.LeftForeArm, new THREE.Vector3(0, 1, 0), -1.15);
+        rotateBoneWorld(driverGroup, bones.LeftForeArm, new THREE.Vector3(1, 0, 0), 0.55);
+        rotateBoneWorld(driverGroup, bones.LeftHand, new THREE.Vector3(0, 0, 1), -0.35);
+        const smokePose = snapLeft();
+
+        // DRINK GRAB POSE: Koltuğa uzanıp şişeyi alma
+        applyLeft(drivePose);
+        rotateBoneWorld(driverGroup, bones.LeftArm, new THREE.Vector3(1, 0, 0), -0.45);
+        rotateBoneWorld(driverGroup, bones.LeftForeArm, new THREE.Vector3(0, 1, 0), -0.55);
+        const drinkGrabPose = snapLeft();
+
+        // DRINK RAISE POSE: Şişeyi dik şekilde kameranın sol-önüne kaldırma [-0.453, 0.998, -0.135]
+        applyLeft(drivePose);
+        rotateBoneWorld(driverGroup, bones.LeftArm, new THREE.Vector3(1, 0, 0), 0.12);
+        rotateBoneWorld(driverGroup, bones.LeftForeArm, new THREE.Vector3(0, 1, 0), -0.70);
+        rotateBoneWorld(driverGroup, bones.LeftForeArm, new THREE.Vector3(1, 0, 0), 0.35);
+        const drinkRaisePose = snapLeft();
+
+        // DRINK SIP POSE: Şişeyi ağza yaklaştırıp tabanını yukarı kaldırarak yudumlama!
+        rotateBoneWorld(driverGroup, bones.LeftForeArm, new THREE.Vector3(0, 1, 0), -0.45);
+        rotateBoneWorld(driverGroup, bones.LeftForeArm, new THREE.Vector3(1, 0, 0), 0.30);
+        rotateBoneWorld(driverGroup, bones.LeftHand, new THREE.Vector3(1, 0, 0), -0.85);
+        const drinkSipPose = snapLeft();
+
+        // Başlangıç pozuna (drivePose) dön
+        applyLeft(drivePose);
+
+        ghostBones = bones;
+        ghostPoses = {
+          drive: drivePose,
+          rightDrive: rightDrivePose,
+          smoke: smokePose,
+          drinkGrab: drinkGrabPose,
+          drinkRaise: drinkRaisePose,
+          drinkSip: drinkSipPose,
+        };
 
         markOneLoaded();
       },
@@ -737,8 +741,13 @@ export function createImpala(onLoaded, onProgress) {
   const roadFillLight = { intensity: 0 };
 
   // =========================================================================
-  // YARDIMCI FONKSİYONLAR
+  // GERÇEK GHOST RIDER FPS KAFA GİZLEME & SOL KOL / PARMAK ANİMASYON MOTORU
   // =========================================================================
+  const tmpTipWorld = new THREE.Vector3();
+  const tmpEuler = new THREE.Euler();
+  const tmpSteerQ = new THREE.Quaternion();
+  const tmpFingerQ = new THREE.Quaternion();
+
   function setEnvMap(tex) {
     cachedEnvMap = tex;
     for (const m of envReflectiveMats) {
@@ -748,28 +757,126 @@ export function createImpala(onLoaded, onProgress) {
   }
 
   function setSteeringAngle(rotZ) {
-    handsMount.rotation.z = rotZ;
     if (glbSteeringPivot) glbSteeringPivot.rotation.z = rotZ;
   }
 
   function setHeadlightEmissive(on) {
-    for (const m of glbLampMaterials) {
-      m.emissiveIntensity = on ? 3.5 : 0.0;
-    }
+    for (const m of glbLampMaterials) m.emissiveIntensity = on ? 3.5 : 0.0;
   }
 
   function setSeatBottleVisible(vis) {
     seatBottleGroup.visible = vis;
   }
 
-  function setCockpitHandsVisible(vis) {
-    handsMount.visible = vis;
-    leftHandRig.visible = vis;
+  /**
+   * Full-Body First Person Modu:
+   * - isFps = true (Kokpit): Gerçek Ghost Rider'ın vücudu + kolları + elleri AÇIK, sadece kafası ve şapkası gizli!
+   * - isFps = false (Dış Takip / Sinematik): Kafa + kovboy şapkası + alev tacı AÇIK!
+   */
+  function setFirstPersonMode(isFps, hideAll = false) {
+    driverGroup.visible = !hideAll;
+    skullGroup.visible = !isFps && !hideAll;
+    if (ghostBones && ghostBones.Head) {
+      const s = isFps ? 0.001 : 1.0;
+      ghostBones.Head.scale.set(s, s, s);
+    }
   }
 
   function setDriverHeadYaw(yaw) {
     skullGroup.rotation.y = yaw;
-    if (ghostHeadBone) ghostHeadBone.rotation.y = yaw;
+    if (ghostBones && ghostBones.Head) {
+      ghostBones.Head.rotation.y = yaw;
+    }
+  }
+
+  function slerpPose(poseA, poseB, alpha) {
+    ghostBones.LeftArm.quaternion.slerpQuaternions(poseA.arm, poseB.arm, alpha);
+    ghostBones.LeftForeArm.quaternion.slerpQuaternions(poseA.fore, poseB.fore, alpha);
+    ghostBones.LeftHand.quaternion.slerpQuaternions(poseA.hand, poseB.hand, alpha);
+  }
+
+  function applyFingerGrip(mode) {
+    // mode: 'drive' | 'smoke' | 'bottle'
+    for (let i = 0; i < fingerCurlBones.length; i++) {
+      const b = fingerCurlBones[i];
+      b.quaternion.copy(fingerRestQuats[i]);
+      const name = b.name;
+      let curl = 0.35;
+      if (mode === 'smoke') {
+        // İşaret ve orta parmak sigarayı düz tutar, yüzük ve serçe parmak kapalı!
+        if (name.includes('Index') || name.includes('Middle')) curl = 0.08;
+        else if (name.includes('Thumb')) curl = 0.25;
+        else curl = 0.95;
+      } else if (mode === 'bottle') {
+        // Tüm parmaklar White Horse şişesinin gövdesini sıkıca sarar!
+        curl = name.includes('Thumb') ? 0.55 : 0.82;
+      }
+      tmpEuler.set(0, 0, -curl);
+      tmpFingerQ.setFromEuler(tmpEuler);
+      b.quaternion.multiply(tmpFingerQ);
+    }
+  }
+
+  let idleSmokeAccum = 0;
+
+  /**
+   * Gerçek Ghost Rider kollarını direksiyon açısı + Sigara (F) / Viski (G) aksiyonuna göre günceller!
+   */
+  function updateDriverArms(dt, steerAngle, action, tNorm) {
+    if (!ghostBones || !ghostPoses) return;
+
+    // Sağ kol her zaman direksiyonda hafifçe direksiyonla birlikte oynar
+    ghostBones.RightArm.quaternion.copy(ghostPoses.rightDrive.arm);
+    ghostBones.RightForeArm.quaternion.copy(ghostPoses.rightDrive.fore);
+    tmpEuler.set(steerAngle * 0.14, 0, -steerAngle * 0.08);
+    tmpSteerQ.setFromEuler(tmpEuler);
+    ghostBones.RightArm.quaternion.multiply(tmpSteerQ);
+
+    if (action === 'idle') {
+      slerpPose(ghostPoses.drive, ghostPoses.drive, 0);
+      tmpEuler.set(-steerAngle * 0.14, 0, -steerAngle * 0.08);
+      tmpSteerQ.setFromEuler(tmpEuler);
+      ghostBones.LeftArm.quaternion.multiply(tmpSteerQ);
+      applyFingerGrip('smoke');
+
+      cigEmberMat.color.setHex(0xff5a14);
+
+      // Boşta sürerken gerçek sigara ucundan ince duman süzülür!
+      idleSmokeAccum += dt;
+      if (idleSmokeAccum > 0.34) {
+        idleSmokeAccum = 0;
+        cigEmber.getWorldPosition(tmpTipWorld);
+        bodyGroup.worldToLocal(tmpTipWorld);
+        spawnSmokePuff(tmpTipWorld, 1, false);
+      }
+    } else if (action === 'smoke') {
+      applyFingerGrip('smoke');
+      if (tNorm < 0.30) {
+        slerpPose(ghostPoses.drive, ghostPoses.smoke, smoothstep01(tNorm / 0.30));
+      } else if (tNorm < 0.64) {
+        slerpPose(ghostPoses.smoke, ghostPoses.smoke, 1);
+      } else {
+        slerpPose(ghostPoses.smoke, ghostPoses.drive, smoothstep01((tNorm - 0.64) / 0.36));
+      }
+      const inhaling = tNorm >= 0.28 && tNorm <= 0.62;
+      cigEmberMat.color.setHex(inhaling ? 0xffc838 : 0xff5a14);
+    } else if (action === 'drink') {
+      applyFingerGrip('bottle');
+      if (tNorm < 0.16) {
+        slerpPose(ghostPoses.drive, ghostPoses.drinkGrab, smoothstep01(tNorm / 0.16));
+      } else if (tNorm < 0.38) {
+        slerpPose(ghostPoses.drinkGrab, ghostPoses.drinkRaise, smoothstep01((tNorm - 0.16) / 0.22));
+      } else if (tNorm < 0.72) {
+        const sipArc = Math.sin(((tNorm - 0.38) / 0.34) * Math.PI);
+        slerpPose(ghostPoses.drinkRaise, ghostPoses.drinkSip, sipArc);
+      } else if (tNorm < 0.88) {
+        slerpPose(ghostPoses.drinkRaise, ghostPoses.drinkGrab, smoothstep01((tNorm - 0.72) / 0.16));
+      } else {
+        slerpPose(ghostPoses.drinkGrab, ghostPoses.drive, smoothstep01((tNorm - 0.88) / 0.12));
+      }
+    }
+
+    updateSmoke(dt);
   }
 
   function updateGhostRiderFlames(elapsed, turboActive) {
@@ -780,7 +887,7 @@ export function createImpala(onLoaded, onProgress) {
     exhaustFlameMat.uniforms.uBoost.value = turboActive ? 1.65 : 0.0;
     beamMat.uniforms.uTime.value = elapsed;
 
-    if (driverGroup.visible) {
+    if (skullGroup.visible) {
       for (const f of skullEmbers) {
         const cycle = (elapsed * f.speed + f.phase) % 1;
         const r = f.radius * (1 + cycle * 0.4);
@@ -800,23 +907,16 @@ export function createImpala(onLoaded, onProgress) {
   return {
     root: car,
     bodyGroup,
-    steeringWheelGroup: handsMount,
     setEnvMap,
     setSteeringAngle,
     setHeadlightEmissive,
     setSeatBottleVisible,
-    setCockpitHandsVisible,
+    setFirstPersonMode,
     setDriverHeadYaw,
-    steerCenter: STEER_CENTER,
-    steerTiltX: STEER_TILT_X,
-    leftHandRig,
-    leftHand,
+    updateDriverArms,
     cigGroup,
-    cigEmberMat,
-    cigLight,
     bottleGroup,
     spawnSmokePuff,
-    updateSmoke,
     charmPivot,
     driverGroup,
     skullGroup,
