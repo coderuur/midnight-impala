@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MIDNIGHT IMPALA '67 — Gece Yolu</title>
+  <title>Midnight Impala '67</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
 </head>
 <body>
   <div id="app">
@@ -18,57 +18,62 @@
     <div id="turbo-overlay"></div>
     <div id="drunk-overlay"></div>
 
+    <!-- Opaque Preloader Curtain (hides canvas until all 3D models are fully loaded & posed) -->
+    <div id="preloader" aria-live="polite">
+      <div class="preloader-inner">
+        <div class="preloader-meta">1967 Chevrolet Impala</div>
+        <div class="preloader-title">Midnight Impala</div>
+        <div class="preloader-bar"><div id="preloader-fill" class="preloader-fill"></div></div>
+        <div id="preloader-text" class="preloader-text">Modeller yükleniyor — 0%</div>
+      </div>
+    </div>
+
     <!-- Cinematic Letterbox Bars (Menu & Transition) -->
     <div class="cinema-bar top"></div>
     <div class="cinema-bar bottom"></div>
 
-    <!-- Classic Left-Rail Main Menu (3D Impala + Ghost Rider live on right) -->
+    <!-- Classic Left-Rail Main Menu (3D Impala + Ghost Rider cleanly on the right) -->
     <div id="main-menu">
       <div class="menu-rail">
         <div class="menu-brand">
-          <div class="menu-kicker">1967 CHEVROLET IMPALA // ROUTE 666</div>
-          <h1 class="menu-title">MIDNIGHT<br />IMPALA</h1>
-          <div class="menu-divider"></div>
-          <div id="menu-loading" class="menu-loading">
-            <span id="menu-loading-text" class="menu-loading-text">IMPALA HAZIRLANIYOR... 0%</span>
-            <div class="menu-loading-bar"><div id="menu-loading-fill" class="menu-loading-fill"></div></div>
-          </div>
+          <div class="menu-kicker">1967 Chevrolet Impala · Route 666</div>
+          <h1 class="menu-title">Midnight<br />Impala</h1>
         </div>
 
         <nav class="menu-nav" aria-label="Ana Menü">
           <button id="menu-continue" class="menu-item primary hidden">
-            <span>DEVAM ET</span>
-            <span id="menu-continue-sub" class="item-sub">0.00 KM</span>
+            <span>Devam et</span>
+            <span id="menu-continue-sub" class="item-sub">0.00 km</span>
           </button>
           <button id="menu-start" class="menu-item primary">
-            <span>BAŞLA</span>
-            <span class="item-sub">YENİ SÜRÜŞ</span>
+            <span>Başla</span>
+            <span class="item-sub">Yeni sürüş</span>
           </button>
           <button id="menu-saves" class="menu-item">
-            <span>KAYITLI OYUNLAR</span>
-            <span class="item-sub">YUVADAN YÜKLE</span>
+            <span>Kayıtlı oyunlar</span>
+            <span class="item-sub">Yuvadan yükle</span>
           </button>
           <button id="menu-learn" class="menu-item">
-            <span>ÖĞREN</span>
-            <span class="item-sub">KONTROLLER & REHBER</span>
+            <span>Öğren</span>
+            <span class="item-sub">Kontroller</span>
           </button>
           <button id="menu-quality" class="menu-item">
-            <span>GRAFİK</span>
-            <span class="item-sub">STANDART</span>
+            <span>Grafik</span>
+            <span class="item-sub">Standart</span>
           </button>
           <button id="menu-fullscreen" class="menu-item">
-            <span>TAM EKRAN</span>
-            <span class="item-sub">[M]</span>
+            <span>Tam ekran</span>
+            <span class="item-sub">M</span>
           </button>
           <button id="menu-exit" class="menu-item">
-            <span>ÇIKIŞ</span>
-            <span class="item-sub">ALT+F4</span>
+            <span>Çıkış</span>
+            <span class="item-sub">Alt+F4</span>
           </button>
         </nav>
 
         <div class="menu-footer">
           <div id="main-menu-toast" class="menu-toast"></div>
-          <div class="menu-hint">[↑↓] SEÇ  •  [ENTER] ONAYLA  •  [ESC] ARA MENÜ</div>
+          <div class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> Seç · <kbd>Enter</kbd> Onayla · <kbd>Esc</kbd> Ara menü</div>
         </div>
       </div>
     </div>
@@ -77,43 +82,42 @@
     <div id="pause-menu" class="hidden">
       <div class="menu-rail">
         <div class="menu-brand">
-          <div class="menu-kicker">DURAKLATILDI // ROUTE 666</div>
-          <h2 class="menu-title">ARA MENÜ</h2>
-          <div class="menu-divider"></div>
+          <div class="menu-kicker">Duraklatıldı · Route 666</div>
+          <h2 class="menu-title">Ara menü</h2>
           <div class="pause-summary">
-            <div class="pause-stat"><span>MESAFE</span><span id="pause-dist-val">0.00 KM</span></div>
-            <div class="pause-stat"><span>HIZ</span><span id="pause-speed-val">0 KM/H</span></div>
-            <div class="pause-stat"><span>RADYO</span><span id="pause-radio-val">66.6 FM</span></div>
-            <div class="pause-stat"><span>SİGARA</span><span id="pause-cig-val">8/8</span></div>
+            <div class="pause-stat"><span>Mesafe</span><span id="pause-dist-val">0.00 km</span></div>
+            <div class="pause-stat"><span>Hız</span><span id="pause-speed-val">0 km/h</span></div>
+            <div class="pause-stat"><span>Radyo</span><span id="pause-radio-val">66.6 FM</span></div>
+            <div class="pause-stat"><span>Sigara</span><span id="pause-cig-val">8/8</span></div>
           </div>
         </div>
 
         <nav class="menu-nav" aria-label="Ara Menü">
           <button id="pause-resume" class="menu-item primary">
-            <span>DEVAM ET</span>
-            <span class="item-sub">[ESC]</span>
+            <span>Devam et</span>
+            <span class="item-sub">Esc</span>
           </button>
           <button id="pause-save" class="menu-item">
-            <span>OYUNU KAYDET</span>
-            <span class="item-sub">3 YUVA</span>
+            <span>Oyunu kaydet</span>
+            <span class="item-sub">3 yuva</span>
           </button>
           <button id="pause-learn" class="menu-item">
-            <span>ÖĞREN</span>
-            <span class="item-sub">KONTROLLER</span>
+            <span>Öğren</span>
+            <span class="item-sub">Kontroller</span>
           </button>
           <button id="pause-quality" class="menu-item">
-            <span>GRAFİK</span>
-            <span class="item-sub">STANDART</span>
+            <span>Grafik</span>
+            <span class="item-sub">Standart</span>
           </button>
           <button id="pause-return-main" class="menu-item">
-            <span>ANA MENÜYE DÖN</span>
-            <span class="item-sub">OTO KAYDET</span>
+            <span>Ana menüye dön</span>
+            <span class="item-sub">Oto kaydet</span>
           </button>
         </nav>
 
         <div class="menu-footer">
           <div id="pause-menu-toast" class="menu-toast"></div>
-          <div class="menu-hint">[ESC] SÜRÜŞE DÖN  •  [↑↓] SEÇ  •  [ENTER] ONAYLA</div>
+          <div class="menu-hint"><kbd>Esc</kbd> Sürüşe dön · <kbd>↑</kbd><kbd>↓</kbd> Seç</div>
         </div>
       </div>
     </div>
@@ -121,8 +125,8 @@
     <!-- Shared Side Drawer (Kayıtlı Oyunlar / Oyunu Kaydet / Öğren) -->
     <aside id="menu-drawer" class="menu-drawer hidden" aria-label="Menü Paneli">
       <div class="drawer-header">
-        <h3 id="drawer-title" class="drawer-title">PANEL</h3>
-        <button id="drawer-close" class="drawer-close">KAPAT [ESC]</button>
+        <h3 id="drawer-title" class="drawer-title">Panel</h3>
+        <button id="drawer-close" class="drawer-close">Kapat</button>
       </div>
       <div id="drawer-body"></div>
     </aside>
@@ -131,18 +135,18 @@
     <div id="hud" class="hidden">
       <div class="hud-top">
         <div class="hud-stat hud-top-side">
-          <span class="label">MESAFE</span>
-          <span id="distance-val" class="value">0.00 KM</span>
+          <span class="label">Mesafe</span>
+          <span id="distance-val" class="value">0.00 km</span>
         </div>
 
         <div id="event-banner" class="event-banner hidden">
           <span class="event-dot"></span>
-          <span id="event-text">KARANLIKTA BİR ŞEY VAR...</span>
+          <span id="event-text">Karanlıkta bir şey var</span>
         </div>
 
         <div class="hud-stat right hud-top-side">
-          <span class="label">GRAFİK [Q] • TAM EKRAN [M]</span>
-          <span id="fps-val" class="value">60 FPS</span>
+          <span class="label">Grafik [Q] · Menü [Esc]</span>
+          <span id="fps-val" class="value">60 fps</span>
         </div>
       </div>
 
@@ -151,23 +155,23 @@
         <div class="hud-left-stack">
           <div class="status-strip">
             <div class="status-chip" id="status-engine">
-              <span class="chip-key">KONTAK [E] <span class="chip-led"></span></span>
-              <span class="chip-val" id="status-engine-val">AÇIK</span>
+              <span class="chip-key">Kontak [E] <span class="chip-led"></span></span>
+              <span class="chip-val" id="status-engine-val">Açık</span>
             </div>
             <div class="status-chip" id="status-headlight">
-              <span class="chip-key">FAR [H] <span class="chip-led"></span></span>
-              <span class="chip-val" id="status-headlight-val">KISA</span>
+              <span class="chip-key">Far [H] <span class="chip-led"></span></span>
+              <span class="chip-val" id="status-headlight-val">Kısa</span>
             </div>
             <div class="status-chip" id="status-camera">
-              <span class="chip-key">KAMERA [C]</span>
-              <span class="chip-val" id="status-camera-val">KOKPİT</span>
+              <span class="chip-key">Kamera [C]</span>
+              <span class="chip-val" id="status-camera-val">Kokpit</span>
             </div>
           </div>
 
           <div class="radio-panel" id="radio-panel">
             <div class="radio-header">
-              <span class="radio-brand">DELCO-AM/FM '67</span>
-              <span class="radio-signal" id="radio-signal">● SİNYAL GÜÇLÜ</span>
+              <span class="radio-brand">Delco AM/FM '67</span>
+              <span class="radio-signal" id="radio-signal">Sinyal güçlü</span>
             </div>
             <div class="radio-dial">
               <div class="dial-scale">
@@ -176,7 +180,7 @@
               <div class="dial-needle" id="dial-needle"></div>
             </div>
             <div class="radio-station-row">
-              <div class="radio-station-name" id="radio-station-name">66.6 FM — MIDNIGHT BLUES</div>
+              <div class="radio-station-name" id="radio-station-name">66.6 FM — Midnight Blues</div>
               <div class="eq-bars" id="eq-bars"><span></span><span></span><span></span><span></span></div>
             </div>
             <div class="radio-buttons">
@@ -184,13 +188,13 @@
               <button class="radio-btn" data-ch="1">88.9</button>
               <button class="radio-btn" data-ch="2">101.3</button>
               <button class="radio-btn" data-ch="3">108.0</button>
-              <button class="radio-btn off" data-ch="-1">OFF</button>
+              <button class="radio-btn off" data-ch="-1">Off</button>
             </div>
           </div>
 
           <div class="hand-actions">
-            <button class="action-pill" id="btn-smoke"><kbd>F</kbd> SİGARA</button>
-            <button class="action-pill" id="btn-drink"><kbd>G</kbd> VİSKİ</button>
+            <button class="action-pill" id="btn-smoke"><kbd>F</kbd> Sigara 8/8</button>
+            <button class="action-pill" id="btn-drink"><kbd>G</kbd> Viski</button>
           </div>
         </div>
 
@@ -201,28 +205,28 @@
               <div id="gauge-speed" class="gauge-container"></div>
               <div id="needle-speed" class="analog-needle"></div>
               <div class="analog-cap"></div>
-              <span class="gauge-caption">KM/H</span>
+              <span class="gauge-caption">km/h</span>
             </div>
 
             <div class="gear-center-box">
               <div class="gear-window" id="gear-window">
-                <span class="gear-title">VİTES</span>
+                <span class="gear-title">Vites</span>
                 <span class="gear-char" id="gear-val">1</span>
               </div>
-              <span id="drift-badge" class="drift-badge">DRIFT</span>
+              <span id="drift-badge" class="drift-badge">Drift</span>
             </div>
 
             <div class="analog-bezel">
               <div id="gauge-rpm" class="gauge-container"></div>
               <div id="needle-rpm" class="analog-needle"></div>
               <div class="analog-cap"></div>
-              <span class="gauge-caption">x1000 RPM</span>
+              <span class="gauge-caption">x1000 rpm</span>
             </div>
           </div>
 
           <div class="turbo-wrap">
             <div class="turbo-label">
-              <span>HELLFIRE TURBO [SHIFT]</span>
+              <span>Hellfire Turbo [Shift]</span>
               <span id="turbo-pct">100%</span>
             </div>
             <div class="turbo-bar">

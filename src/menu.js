@@ -4,10 +4,10 @@ import { RADIO_STATIONS } from './audio.js';
 const STORAGE_KEY = 'midnight_impala_saves_v1';
 const SLOT_IDS = ['autosave', 'slot1', 'slot2', 'slot3'];
 const SLOT_TITLES = {
-  autosave: 'OTOMATİK KAYIT',
-  slot1: 'KAYIT YUVASI 1',
-  slot2: 'KAYIT YUVASI 2',
-  slot3: 'KAYIT YUVASI 3',
+  autosave: 'Otomatik kayıt',
+  slot1: 'Kayıt yuvası 1',
+  slot2: 'Kayıt yuvası 2',
+  slot3: 'Kayıt yuvası 3',
 };
 
 function readAllSaves() {
@@ -44,7 +44,7 @@ function formatDate(ts) {
 }
 
 function getStationShort(ch) {
-  if (ch === -1) return 'RADYO KAPALI';
+  if (ch === -1) return 'Radyo kapalı';
   const st = RADIO_STATIONS[ch];
   return st ? st.name.split('—')[0].trim() : '66.6 FM';
 }
@@ -62,9 +62,9 @@ export function createMenuSystem(callbacks = {}) {
   const drawerBody = document.getElementById('drawer-body');
   const drawerClose = document.getElementById('drawer-close');
 
-  const loadingBox = document.getElementById('menu-loading');
-  const loadingText = document.getElementById('menu-loading-text');
-  const loadingFill = document.getElementById('menu-loading-fill');
+  const preloader = document.getElementById('preloader');
+  const preloaderText = document.getElementById('preloader-text');
+  const preloaderFill = document.getElementById('preloader-fill');
 
   const btnContinue = document.getElementById('menu-continue');
   const btnContinueSub = document.getElementById('menu-continue-sub');
@@ -121,7 +121,7 @@ export function createMenuSystem(callbacks = {}) {
     if (latest) {
       btnContinue.classList.remove('hidden');
       const km = ((latest.distanceMeters || 0) / 1000).toFixed(2);
-      btnContinueSub.textContent = `${km} KM • ${getStationShort(latest.radioChannel ?? 0)}`;
+      btnContinueSub.textContent = `${km} km · ${getStationShort(latest.radioChannel ?? 0)}`;
     } else {
       btnContinue.classList.add('hidden');
     }
@@ -142,7 +142,7 @@ export function createMenuSystem(callbacks = {}) {
     writeAllSaves(saves);
     refreshContinueButton();
     if (showMsg) {
-      showToast(`${SLOT_TITLES[slotId] || slotId} KAYDEDİLDİ`, activeMenuMode === 'pause');
+      showToast(`${SLOT_TITLES[slotId] || slotId} kaydedildi`, activeMenuMode === 'pause');
     }
   }
 
@@ -167,7 +167,7 @@ export function createMenuSystem(callbacks = {}) {
 
   function renderSavesDrawer(writeMode = false) {
     activeDrawer = writeMode ? 'saves-write' : 'saves-load';
-    drawerTitle.textContent = writeMode ? 'OYUNU KAYDET' : 'KAYITLI OYUNLAR';
+    drawerTitle.textContent = writeMode ? 'Oyunu kaydet' : 'Kayıtlı oyunlar';
     clearEl(drawerBody);
 
     const saves = readAllSaves();
@@ -194,9 +194,9 @@ export function createMenuSystem(callbacks = {}) {
       if (data) {
         const km = ((data.distanceMeters || 0) / 1000).toFixed(2);
         const puffs = data.cigPuffsLeft ?? 8;
-        metaEl.textContent = `${km} KM  •  ${getStationShort(data.radioChannel ?? 0)}  •  SİGARA ${puffs}/8`;
+        metaEl.textContent = `${km} km · ${getStationShort(data.radioChannel ?? 0)} · Sigara ${puffs}/8`;
       } else {
-        metaEl.textContent = 'BOŞ YUVA';
+        metaEl.textContent = 'Boş yuva';
       }
       info.appendChild(metaEl);
 
@@ -213,7 +213,7 @@ export function createMenuSystem(callbacks = {}) {
       if (writeMode) {
         const saveBtn = document.createElement('button');
         saveBtn.className = 'slot-btn';
-        saveBtn.textContent = data ? 'ÜZERİNE YAZ' : 'KAYDET';
+        saveBtn.textContent = data ? 'Üzerine yaz' : 'Kaydet';
         saveBtn.addEventListener('click', () => {
           if (callbacks.getSnapshot) {
             saveToSlot(slotId, callbacks.getSnapshot(), true);
@@ -224,7 +224,7 @@ export function createMenuSystem(callbacks = {}) {
       } else if (data) {
         const loadBtn = document.createElement('button');
         loadBtn.className = 'slot-btn';
-        loadBtn.textContent = 'YÜKLE';
+        loadBtn.textContent = 'Yükle';
         loadBtn.disabled = !modelReady;
         loadBtn.addEventListener('click', () => {
           if (!modelReady) return;
@@ -235,7 +235,7 @@ export function createMenuSystem(callbacks = {}) {
 
         const delBtn = document.createElement('button');
         delBtn.className = 'slot-btn danger';
-        delBtn.textContent = 'SİL';
+        delBtn.textContent = 'Sil';
         delBtn.addEventListener('click', () => deleteSlot(slotId));
         actions.appendChild(delBtn);
       }
@@ -251,27 +251,27 @@ export function createMenuSystem(callbacks = {}) {
 
   function renderLearnDrawer() {
     activeDrawer = 'learn';
-    drawerTitle.textContent = 'ÖĞREN & KONTROLLER';
+    drawerTitle.textContent = 'Kontroller ve rehber';
     clearEl(drawerBody);
 
     const ctrlTitle = document.createElement('div');
     ctrlTitle.className = 'learn-section-title';
-    ctrlTitle.textContent = 'SÜRÜŞ & KOKPİT KONTROLLERİ';
+    ctrlTitle.textContent = 'Sürüş ve kokpit kontrolleri';
     drawerBody.appendChild(ctrlTitle);
 
     const controls = [
       ['W / S', 'Gaz / Fren'],
       ['A / D', 'Direksiyon'],
-      ['SHIFT', 'Hellfire Turbo'],
-      ['X', 'El Freni / Drift'],
-      ['E', 'Kontak Aç / Kapa'],
+      ['Shift', 'Hellfire Turbo'],
+      ['X', 'El freni / Drift'],
+      ['E', 'Kontak aç / kapa'],
       ['H', 'Far (Kapalı / Kısa / Uzun)'],
-      ['C', 'Kamera (Kokpit / Dış / Kaput / Sinematik)'],
-      ['F', 'Sigara Nefes (8 Nefes / Yeni Yak)'],
-      ['G', 'White Horse Viski İç'],
-      ['R / 1-5', 'Delco Radyo Kanalları & OFF'],
-      ['SPACE', 'Korna'],
-      ['Q / M / ESC', 'Bloom / Tam Ekran / Ara Menü'],
+      ['C', 'Kamera açısı'],
+      ['F', 'Sigara nefes (8 nefes)'],
+      ['G', 'White Horse viski'],
+      ['R / 1–5', 'Delco radyo ve Off'],
+      ['Space', 'Korna'],
+      ['Q / M / Esc', 'Bloom / Tam ekran / Ara menü'],
     ];
 
     const grid = document.createElement('div');
@@ -292,14 +292,14 @@ export function createMenuSystem(callbacks = {}) {
     const tipTitle = document.createElement('div');
     tipTitle.className = 'learn-section-title';
     tipTitle.style.marginTop = '16px';
-    tipTitle.textContent = 'ROUTE 666 — GECE YOLU İPUÇLARI';
+    tipTitle.textContent = 'Route 666 notları';
     drawerBody.appendChild(tipTitle);
 
     const tips = [
-      ['Paranormal Olaylar: ', 'Yolda hayalet figürler, gölge siluetler ve ani sis duvarlarıyla karşılaşacaksın. Radyo parazitlenip kadranlar titremeye başlarsa gözünü yoldan ayırma.'],
-      ['Hellfire Turbo (SHIFT): ', 'Egzoz alevlerini ateşler ve 280 KM/H hıza çıkarır. Kadranlar alev kırmızısına döner, yakıt barı bıraktığında kendini doldurur.'],
-      ['Sigara & Viski (F / G): ', 'Sol eldeki sigara 8 nefeste kısalır ve biter; tekrar F ile yeni sigara yakabilirsin. Viski içmek sürüşe hafif sarhoşluk salınımı ve bulanıklık katar.'],
-      ['Otomatik Kayıt: ', 'ESC ile ara menüyü açtığında sürüşünü istediğin yuvaya kaydedebilir veya son kaldığın yerden devam edebilirsin.'],
+      ['Paranormal olaylar: ', 'Yolda hayalet figürler, gölge siluetler ve ani sis duvarları belirir. Radyo parazitlenip kadranlar titrediğinde yola odaklan.'],
+      ['Hellfire Turbo (Shift): ', 'Egzoz alevlerini ateşler ve 280 km/h hıza çıkarır. Bıraktığında turbo barı yeniden dolar.'],
+      ['Sigara ve viski (F / G): ', 'Sol eldeki sigara 8 nefeste kısalır ve biter; tekrar F ile yeni sigara yakılır. Viski sürüşe geçici salınım ve bulanıklık ekler.'],
+      ['Kayıt sistemi: ', 'Esc ile ara menüyü açıp sürüşünü 3 yuvadan birine kaydedebilir, sonraki açılışta kaldığın yerden devam edebilirsin.'],
     ];
 
     const tipsWrap = document.createElement('div');
@@ -419,14 +419,14 @@ export function createMenuSystem(callbacks = {}) {
 
   function setLoadingProgress(pct) {
     if (modelReady) return;
-    loadingText.textContent = `IMPALA HAZIRLANIYOR... ${pct}%`;
-    loadingFill.style.width = `${pct}%`;
+    if (preloaderText) preloaderText.textContent = `Modeller yükleniyor — ${pct}%`;
+    if (preloaderFill) preloaderFill.style.width = `${pct}%`;
   }
 
   function setModelReady() {
     modelReady = true;
-    loadingFill.style.width = '100%';
-    loadingBox.classList.add('ready');
+    if (preloaderFill) preloaderFill.style.width = '100%';
+    if (preloaderText) preloaderText.textContent = 'Hazır';
     btnStart.disabled = false;
     btnContinue.disabled = false;
     refreshContinueButton();
@@ -434,10 +434,16 @@ export function createMenuSystem(callbacks = {}) {
       focusedIndex = 0;
       syncFocusVisual();
     }
+    // 2 kare sonra (3D sahne ilk kez çizildiğinde) perdeyi yumuşakça kaldır — sıfır boşluk!
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (preloader) preloader.classList.add('hidden');
+      });
+    });
   }
 
   function setQualityLabel(isHigh) {
-    const txt = isHigh ? 'BLOOM' : 'STANDART';
+    const txt = isHigh ? 'Bloom' : 'Standart';
     const sub1 = btnQualityMain.querySelector('.item-sub');
     const sub2 = btnQualityPause.querySelector('.item-sub');
     if (sub1) sub1.textContent = txt;
@@ -473,8 +479,8 @@ export function createMenuSystem(callbacks = {}) {
     activeMenuMode = 'pause';
     closeDrawer();
     if (snapshot) {
-      pauseDistVal.textContent = `${((snapshot.distanceMeters || 0) / 1000).toFixed(2)} KM`;
-      pauseSpeedVal.textContent = `${Math.round(snapshot.speedKmh || 0)} KM/H`;
+      pauseDistVal.textContent = `${((snapshot.distanceMeters || 0) / 1000).toFixed(2)} km`;
+      pauseSpeedVal.textContent = `${Math.round(snapshot.speedKmh || 0)} km/h`;
       pauseRadioVal.textContent = getStationShort(snapshot.radioChannel ?? 0);
       pauseCigVal.textContent = `${snapshot.cigPuffsLeft ?? 8}/8`;
     }

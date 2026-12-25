@@ -128,7 +128,7 @@ let blurSmooth = 0;
 
 let cameraMode = 0;
 let cameraJustSwitched = true;
-const CAMERA_NAMES = ['KOKPİT', 'DIŞ TAKİP', 'KAPUT', 'SİNEMATİK'];
+const CAMERA_NAMES = ['Kokpit', 'Dış takip', 'Kaput', 'Sinematik'];
 
 let headlightMode = 1;
 let headlightFlickerTimer = 0;
@@ -164,13 +164,14 @@ function quadBezier(out, p0, p1, p2, s) {
 
 function computeShowroomCamera(elapsed) {
   const cx = physics.state.x;
-  // Ön-sol 3/4 açı: Impala'nın farları, ızgarası + Ghost Rider'ın alevli kafası & şapkası sağ %62'de net görünür!
+  // Ön-sol 3/4 açı: Kamera +Z'ye baktığı için +X ekran SOLU, -X ekran SAĞIDIR!
+  // lookAt.x = cx + 1.45 -> Siyah 1967 Impala + Alevli Ghost Rider ekranın SAĞ %68'inde, sol menüden %100 temiz!
   showroomPos.set(
-    cx - 2.65 + Math.sin(elapsed * 0.22) * 0.52,
-    1.44 + Math.sin(elapsed * 0.45) * 0.05,
-    -4.45 + Math.cos(elapsed * 0.22) * 0.35
+    cx - 2.35 + Math.sin(elapsed * 0.20) * 0.42,
+    1.38 + Math.sin(elapsed * 0.42) * 0.04,
+    -4.95 + Math.cos(elapsed * 0.20) * 0.30
   );
-  showroomLook.set(cx - 1.05, 0.88, -0.10);
+  showroomLook.set(cx + 1.45, 0.86, -0.10);
 }
 
 function getCurrentRunSnapshot() {
@@ -600,10 +601,21 @@ function animate() {
     impala.headlights.forEach((hl) => { hl.intensity = 28; hl.distance = 120; });
     impala.headlightBeams.forEach((beam) => { beam.visible = true; beam.scale.set(1, 1, 1); });
     impala.setHeadlightEmissive(true);
+    impala.updateCockpitInstruments(dt, {
+      speedKmh: 32,
+      rpm: 0.25,
+      turboFuel: 100,
+      turboActive: false,
+      engineRunning: true,
+      throttle: 0,
+      brake: 0,
+      gear: 1,
+      flickerMult: 1,
+    });
     world.update(dt, 9, elapsed);
 
     computeShowroomCamera(elapsed);
-    camera.fov = 56;
+    camera.fov = 48;
     camera.updateProjectionMatrix();
     camera.position.copy(showroomPos);
     camera.lookAt(showroomLook);
@@ -630,7 +642,7 @@ function animate() {
 
     quadBezier(tmpCamPos, transStartPos, transMidPos, transEndPos, s);
     quadBezier(tmpCamLook, transStartLook, transMidLook, transEndLook, s);
-    camera.fov = THREE.MathUtils.lerp(56, 64, s);
+    camera.fov = THREE.MathUtils.lerp(48, 64, s);
     camera.updateProjectionMatrix();
     camera.position.copy(tmpCamPos);
     camera.lookAt(tmpCamLook);
@@ -662,7 +674,7 @@ function animate() {
 
     quadBezier(tmpCamPos, transStartPos, transMidPos, transEndPos, s);
     quadBezier(tmpCamLook, transStartLook, transMidLook, transEndLook, s);
-    camera.fov = THREE.MathUtils.lerp(64, 56, s);
+    camera.fov = THREE.MathUtils.lerp(64, 48, s);
     camera.updateProjectionMatrix();
     camera.position.copy(tmpCamPos);
     camera.lookAt(tmpCamLook);
@@ -771,6 +783,19 @@ function animate() {
   });
   impala.roadFillLight.intensity = (headlightMode === 0 ? 0 : 2.8) * flickerMult;
   impala.setHeadlightEmissive(headlightMode !== 0 && flickerMult >= 0.5);
+
+  // Canlı 3D Kokpit Göstergeleri (7 ibre + gösterge paneli ışığı + gaz/fren pedalları + vites kolu)
+  impala.updateCockpitInstruments(dt, {
+    speedKmh: phys.speedKmh,
+    rpm: phys.rpm,
+    turboFuel: phys.turboFuel,
+    turboActive: phys.turboActive,
+    engineRunning,
+    throttle: throttleInput,
+    brake: brakeInput,
+    gear: phys.gear,
+    flickerMult,
+  });
 
   // --- 5. DÜNYA, PARANORMAL OLAYLAR & GERÇEK V8 SES MODU ---
   world.update(dt, phys.speedMps, elapsed);

@@ -2,7 +2,7 @@ import Gauge from 'svg-gauge';
 import './hud.css';
 import { RADIO_STATIONS } from './audio.js';
 
-const HEADLIGHT_LABELS = ['KAPALI', 'KISA', 'UZUN'];
+const HEADLIGHT_LABELS = ['Kapalı', 'Kısa', 'Uzun'];
 
 /**
  * MIDNIGHT IMPALA '67 — Modüler, Read-Only, Yüksek Performanslı 1967 Analog HUD
@@ -181,14 +181,14 @@ export function createHud(callbacks = {}) {
     }
 
     // 5. Mesafe & FPS / Grafik etiketi
-    const distText = `${(state.distanceMeters / 1000).toFixed(2)} KM`;
+    const distText = `${(state.distanceMeters / 1000).toFixed(2)} km`;
     if (distText !== prev.distText) {
       prev.distText = distText;
       distanceVal.textContent = distText;
     }
 
-    const qTag = state.highQuality ? 'BLOOM • ' : '';
-    const fpsText = `${qTag}${state.fps} FPS`;
+    const qTag = state.highQuality ? 'Bloom · ' : '';
+    const fpsText = `${qTag}${state.fps} fps`;
     if (fpsText !== prev.fpsText) {
       prev.fpsText = fpsText;
       fpsVal.textContent = fpsText;
@@ -198,14 +198,14 @@ export function createHud(callbacks = {}) {
     if (state.engineRunning !== prev.engineRunning) {
       prev.engineRunning = state.engineRunning;
       statusEngine.classList.toggle('off', !state.engineRunning);
-      statusEngineVal.textContent = state.engineRunning ? 'AÇIK' : 'KAPALI';
+      statusEngineVal.textContent = state.engineRunning ? 'Açık' : 'Kapalı';
     }
 
     if (state.headlightMode !== prev.headlightMode) {
       prev.headlightMode = state.headlightMode;
       statusHeadlight.classList.toggle('off', state.headlightMode === 0);
       statusHeadlight.classList.toggle('high', state.headlightMode === 2);
-      statusHeadlightVal.textContent = HEADLIGHT_LABELS[state.headlightMode] || 'KISA';
+      statusHeadlightVal.textContent = HEADLIGHT_LABELS[state.headlightMode] || 'Kısa';
     }
 
     if (state.cameraName !== prev.cameraName) {
@@ -228,8 +228,8 @@ export function createHud(callbacks = {}) {
       });
 
       if (state.radioChannel === -1) {
-        radioStationName.textContent = 'OFF — SADECE V8 VE GECE';
-        radioSignal.textContent = '○ KAPALI';
+        radioStationName.textContent = 'Off — Sadece V8 ve gece';
+        radioSignal.textContent = 'Kapalı';
         radioSignal.classList.remove('static');
         eqBars.classList.add('off');
       } else {
@@ -243,10 +243,10 @@ export function createHud(callbacks = {}) {
     if (state.radioChannel !== -1 && state.radioInterfered !== prev.radioInterfered) {
       prev.radioInterfered = state.radioInterfered;
       if (state.radioInterfered) {
-        radioSignal.textContent = '▲ PARAZİT';
+        radioSignal.textContent = 'Parazit';
         radioSignal.classList.add('static');
       } else {
-        radioSignal.textContent = '● SİNYAL GÜÇLÜ';
+        radioSignal.textContent = 'Sinyal güçlü';
         radioSignal.classList.remove('static');
       }
     }
@@ -268,7 +268,7 @@ export function createHud(callbacks = {}) {
       hudRoot.style.setProperty('--hud-drunk-blur', active ? `${(lvl * 1.15).toFixed(2)}px` : '0px');
       hudRoot.style.setProperty('--hud-drunk-sway', active ? `${(lvl * 1.35).toFixed(2)}deg` : '0deg');
 
-      const dLabel = lvl > 0.65 ? ' SARHOŞ' : lvl > 0.05 ? ' ÇAKIRKEYİF' : ' VİSKİ';
+      const dLabel = lvl > 0.65 ? ' Sarhoş' : lvl > 0.05 ? ' Çakırkeyif' : ' Viski';
       if (dLabel !== prev.drinkLabel && btnDrink && btnDrink.lastChild) {
         prev.drinkLabel = dLabel;
         btnDrink.lastChild.textContent = dLabel;
@@ -284,8 +284,8 @@ export function createHud(callbacks = {}) {
     if (typeof state.cigPuffsLeft === 'number' && btnSmoke && btnSmoke.lastChild) {
       const cLabel =
         state.cigPuffsLeft > 0
-          ? ` SİGARA ${state.cigPuffsLeft}/${state.maxCigPuffs || 8}`
-          : ' YENİ YAK';
+          ? ` Sigara ${state.cigPuffsLeft}/${state.maxCigPuffs || 8}`
+          : ' Yeni yak';
       if (cLabel !== prev.cigLabel) {
         prev.cigLabel = cLabel;
         btnSmoke.lastChild.textContent = cLabel;
