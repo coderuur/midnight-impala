@@ -126,13 +126,24 @@ let headlightMode = 1;
 let headlightFlickerTimer = 0;
 let shakeIntensity = 0;
 
+const MAX_CIG_PUFFS = 8;
+let cigPuffsLeft = MAX_CIG_PUFFS;
 let handAction = 'idle';
 let handActionTime = 0;
 let smokeExhaled = false;
 let drinkGulped = false;
 let drunkLevel = 0;
 let paranormalActive = false;
-let ignitionBannerTimer = null;
+let statusBannerTimer = null;
+
+function showTransientBanner(message, ms = 1600) {
+  if (paranormalActive) return;
+  hud.showBanner(message);
+  if (statusBannerTimer) clearTimeout(statusBannerTimer);
+  statusBannerTimer = setTimeout(() => {
+    if (!paranormalActive) hud.hideBanner();
+  }, ms);
+}
 
 const keys = {};
 
@@ -173,15 +184,26 @@ const entities = createEntitiesManager(scene, audio, world, {
 });
 
 // =========================================================================
-// SOL EL SİGARA (F) & VİSKİ ŞİŞESİ (G) AKSİYONLARI
+// SOL EL SİGARA (F — 8 NEFES) & VİSKİ ŞİŞESİ (G) AKSİYONLARI
 // =========================================================================
 function triggerSmoke() {
   if (!gameStarted || handAction !== 'idle') return;
+
+  // Sigara bittiyse F'ye basınca paketten yeni 8 nefeslik sigara yak!
+  if (cigPuffsLeft <= 0) {
+    cigPuffsLeft = MAX_CIG_PUFFS;
+    impala.bottleGroup.visible = false;
+    impala.setCigaretteProgress(cigPuffsLeft, MAX_CIG_PUFFS);
+    audio.playSmokePuff();
+    showTransientBanner(`YENİ SİGARA YAKILDI (${cigPuffsLeft}/${MAX_CIG_PUFFS})`, 1400);
+    return;
+  }
+
   handAction = 'smoke';
   handActionTime = 0;
   smokeExhaled = false;
-  impala.cigGroup.visible = true;
   impala.bottleGroup.visible = false;
+  impala.setCigaretteProgress(cigPuffsLeft, MAX_CIG_PUFFS);
   audio.playSmokePuff();
 }
 
@@ -263,6 +285,8 @@ const hudState = {
   paranormalActive: false,
   drunkLevel: 0,
   handAction: 'idle',
+  cigPuffsLeft: MAX_CIG_PUFFS,
+  maxCigPuffs: MAX_CIG_PUFFS,
 };
 
 // =========================================================================
@@ -280,13 +304,7 @@ window.addEventListener('keydown', (e) => {
   if (code === 'KeyE') {
     engineRunning = !engineRunning;
     audio.triggerIgnition(engineRunning);
-    if (!paranormalActive) {
-      hud.showBanner(engineRunning ? 'V8 ATEŞLENDİ' : 'KONTAK KAPATILDI [E]');
-      if (ignitionBannerTimer) clearTimeout(ignitionBannerTimer);
-      ignitionBannerTimer = setTimeout(() => {
-        if (!paranormalActive) hud.hideBanner();
-      }, 1600);
-    }
+    showTransientBanner(engineRunning ? 'V8 ATEŞLENDİ' : 'KONTAK KAPATILDI [E]', 1600);
   }
   if (code === 'KeyF') triggerSmoke();
   if (code === 'KeyG') triggerDrink();
@@ -352,10 +370,16 @@ function updateHandActions(dt, steerAngle) {
     if (!smokeExhaled && tNorm >= 0.64) {
       smokeExhaled = true;
       impala.spawnSmokePuff(tempExhalePos, 11, true);
+      cigPuffsLeft = Math.max(0, cigPuffsLeft - 1);
+      impala.setCigaretteProgress(cigPuffsLeft, MAX_CIG_PUFFS);
+      if (cigPuffsLeft === 0) {
+        showTransientBanner('SİGARA BİTTİ — YENİSİ İÇİN [F]', 2000);
+      }
     }
     if (tNorm >= 1) {
       handAction = 'idle';
       tNorm = 0;
+      impala.setCigaretteProgress(cigPuffsLeft, MAX_CIG_PUFFS);
     }
   } else if (handAction === 'drink') {
     handActionTime += dt;
@@ -365,7 +389,7 @@ function updateHandActions(dt, steerAngle) {
     const holdingBottle = tNorm >= 0.14 && tNorm <= 0.86;
     impala.bottleGroup.visible = holdingBottle;
     impala.setSeatBottleVisible(!holdingBottle);
-    impala.cigGroup.visible = !holdingBottle;
+    impala.cigGroup.visible = !holdingBottle && cigPuffsLeft > 0;
 
     if (!drinkGulped && tNorm >= 0.45) {
       drinkGulped = true;
@@ -377,7 +401,7 @@ function updateHandActions(dt, steerAngle) {
       tNorm = 0;
       impala.bottleGroup.visible = false;
       impala.setSeatBottleVisible(true);
-      impala.cigGroup.visible = true;
+      impala.setCigaretteProgress(cigPuffsLeft, MAX_CIG_PUFFS);
     }
   }
 
@@ -399,6 +423,8 @@ function animate() {
   if (!gameStarted) {
     impala.setFirstPersonMode(false, false);
     impala.updateGhostRiderFlames(elapsed, false);
+    impala.updateWheels(dt, 10, 0);
+    impala.updateDriverArms(dt, 0, 'idle', 0);
     world.update(dt, 10, elapsed);
     const angle = elapsed * 0.28;
     camera.position.set(
@@ -453,8 +479,9 @@ function animate() {
     (0.4 + phys.speedMps / 78);
   impala.bodyGroup.position.y = vib;
 
-  // --- 3. GERÇEK DİREKSİYON, GERÇEK GHOST RIDER KOLLARI & ALEVLER ---
+  // --- 3. GERÇEK DİREKSİYON (GÖBEK + SİMİT), 4 TEKERLEK, IK GHOST RIDER KOLLARI & ALEVLER ---
   impala.setSteeringAngle(phys.steerAngle * 0.78);
+  impala.updateWheels(dt, phys.speedMps, phys.steerAngle);
   updateHandActions(dt, phys.steerAngle);
 
   const speedRatio = Math.min(1, phys.speedMps / 78);
@@ -535,14 +562,14 @@ function animate() {
   camera.up.set(0, 1, 0);
 
   if (cameraMode === 0) {
-    // 1. ŞAHIS FULL-BODY FPS KOKPİT — Gerçek Ghost Rider'ın kendi kolları & elleri açık, sadece kafası gizli!
+    // 1. ŞAHIS FULL-BODY FPS KOKPİT — Direksiyon simidi, iki kavrayan el ve parmak arası sigara tam kadrajda!
     impala.setFirstPersonMode(true, false);
     camera.position.set(
       phys.x - 0.36 + shakeX * 0.35,
-      1.08 + vib + drunkBobY + shakeY * 0.35,
-      0.16
+      1.12 + vib + drunkBobY + shakeY * 0.35,
+      0.11
     );
-    camera.lookAt(phys.x - 0.36 - phys.steerAngle * 0.48, 0.86 + phys.pitch * 3.5, -12);
+    camera.lookAt(phys.x - 0.36 - phys.steerAngle * 0.45, 0.85 + phys.pitch * 3.5, -12);
     camera.rotation.z += drunkRoll + phys.roll * 0.32;
   } else if (cameraMode === 1) {
     impala.setFirstPersonMode(false, false);
@@ -610,6 +637,8 @@ function animate() {
   hudState.paranormalActive = paranormalActive;
   hudState.drunkLevel = drunkLevel;
   hudState.handAction = handAction;
+  hudState.cigPuffsLeft = cigPuffsLeft;
+  hudState.maxCigPuffs = MAX_CIG_PUFFS;
   hud.update(hudState);
 
   if (highQuality) composer.render();

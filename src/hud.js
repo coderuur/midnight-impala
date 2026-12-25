@@ -106,6 +106,7 @@ export function createHud(callbacks = {}) {
     paranormalActive: false,
     drunkBucket: -1,
     smokeActive: false,
+    cigLabel: ' SİGARA',
     drinkActive: false,
     drinkLabel: ' VİSKİ',
   };
@@ -270,11 +271,21 @@ export function createHud(callbacks = {}) {
       }
     }
 
-    // 11. Sigara / Viski buton aktiflik vurgusu
+    // 11. Sigara (8 nefes sayacı) / Viski buton aktiflik vurgusu
     const smokeAct = state.handAction === 'smoke';
     if (smokeAct !== prev.smokeActive && btnSmoke) {
       prev.smokeActive = smokeAct;
       btnSmoke.classList.toggle('active', smokeAct);
+    }
+    if (typeof state.cigPuffsLeft === 'number' && btnSmoke && btnSmoke.lastChild) {
+      const cLabel =
+        state.cigPuffsLeft > 0
+          ? ` SİGARA ${state.cigPuffsLeft}/${state.maxCigPuffs || 8}`
+          : ' YENİ YAK';
+      if (cLabel !== prev.cigLabel) {
+        prev.cigLabel = cLabel;
+        btnSmoke.lastChild.textContent = cLabel;
+      }
     }
     const drinkAct = state.handAction === 'drink';
     if (drinkAct !== prev.drinkActive && btnDrink) {
