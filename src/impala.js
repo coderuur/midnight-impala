@@ -248,7 +248,8 @@ export function createImpala(onLoaded, onProgress) {
   const MODEL_SCALE = 8.70;
   const MODEL_Y_OFFSET = 0.348;
   const STEER_TILT_X = -0.4640;
-  const STEER_RADIUS = 0.174;
+  // DonutDrive_LP tam orta yarıçapı (inner=0.1688, outer=0.1901 => midR=0.1795m, tüp çapı=2.13cm)
+  const STEER_RADIUS = 0.1795;
   const WHEEL_RADIUS = 0.3165;
 
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdce2eb, metalness: 0.94, roughness: 0.12 });
@@ -383,25 +384,25 @@ export function createImpala(onLoaded, onProgress) {
           pivot.attach(donutNode);
           if (bracketNode && bracketNode.parent) pivot.attach(bracketNode);
 
-          // 9:30 ve 2:30 simit & bilek hedefleri
-          const gripAng = 0.18;
+          // 9:30 ve 2:30 sıkı kavrama hedefleri (2.13cm simit tüpü kapalı elin tam merkezinden geçer!)
+          const gripAng = 0.16;
           const gx = Math.cos(gripAng) * STEER_RADIUS;
           const gy = Math.sin(gripAng) * STEER_RADIUS;
 
           leftRimMarker = new THREE.Object3D();
-          leftRimMarker.position.set(-gx, gy, 0);
+          leftRimMarker.position.set(-(gx + 0.012), gy + 0.006, -0.032);
           pivot.add(leftRimMarker);
 
           leftWristMarker = new THREE.Object3D();
-          leftWristMarker.position.set(-(gx + 0.042), gy - 0.022, 0.082);
+          leftWristMarker.position.set(-(gx + 0.058), gy - 0.012, 0.048);
           pivot.add(leftWristMarker);
 
           rightRimMarker = new THREE.Object3D();
-          rightRimMarker.position.set(gx, gy, 0);
+          rightRimMarker.position.set(gx + 0.012, gy + 0.006, -0.032);
           pivot.add(rightRimMarker);
 
           rightWristMarker = new THREE.Object3D();
-          rightWristMarker.position.set(gx + 0.042, gy - 0.022, 0.082);
+          rightWristMarker.position.set(gx + 0.058, gy - 0.012, 0.048);
           pivot.add(rightWristMarker);
 
           glbSteeringPivot = pivot;
@@ -676,6 +677,11 @@ export function createImpala(onLoaded, onProgress) {
   bottleGroup.scale.setScalar(HAND_INV_SCALE);
   bottleGroup.visible = false;
 
+  // Gerçek 3D White Horse şişe kapağı referansı (whisky.dae içindeki ayrı meshId1 kapak!)
+  let bottleCapMesh = null;
+  const bottleCapRestPos = new THREE.Vector3();
+  const bottleCapRestRot = new THREE.Euler();
+
   const seatBottleGroup = new THREE.Group();
   seatBottleGroup.position.set(0.28, 0.56, 0.02);
   seatBottleGroup.rotation.set(0.05, -0.45, -0.04);
@@ -711,10 +717,35 @@ export function createImpala(onLoaded, onProgress) {
           }
         });
 
-        // Sol avuçta 16.5 cm gerçekçi şişe (gövdesi tam avuçta, boynu başparmak üstünde net görünür!)
+        // Sol avuçta 16.5 cm gerçekçi şişe + ayrılabilir gerçek 3D kapak (meshId1: min.y > 0.60!)
         const handModel = sceneObj.clone();
         handModel.scale.set(0.088, 0.096, 0.088);
         handModel.position.set(0, 0.012, 0);
+        handModel.updateMatrixWorld(true);
+
+        const tmpBox = new THREE.Box3();
+        handModel.traverse((o) => {
+          if (o.isMesh && o.geometry) {
+            o.geometry.computeBoundingBox();
+            tmpBox.copy(o.geometry.boundingBox);
+            // whisky.dae içinde meshId1 kapağı y = 0.702..1.000 arasındadır!
+            if (tmpBox.min.y > 0.60) {
+              bottleCapMesh = o;
+              bottleCapRestPos.copy(o.position);
+              bottleCapRestRot.copy(o.rotation);
+            }
+          }
+        });
+
+        // Kapak açıldığında şişe ağzının koyu cam boşluğu net görünsün
+        const neckHole = new THREE.Mesh(
+          new THREE.CircleGeometry(0.092, 12),
+          new THREE.MeshBasicMaterial({ color: 0x090503 })
+        );
+        neckHole.rotation.x = -Math.PI / 2;
+        neckHole.position.set(0, 0.705, 0);
+        handModel.add(neckHole);
+
         bottleGroup.add(handModel);
 
         const seatModel = sceneObj.clone();
@@ -732,12 +763,11 @@ export function createImpala(onLoaded, onProgress) {
     );
   })();
 
-  // --- ÖN GÖĞÜS ÜSTÜNDE TAM YÜZEYE OTURAN 3D SİGARA PAKETİ (Raycast doğrulandı: z=-0.665, y=0.951!) ---
+  // --- ÖN GÖĞÜS ÜSTÜNDE TAM YÜZEYE OTURAN 3D SİGARA PAKETİ (Raycast doğrulandı: z=-0.685, y=0.948!) ---
   (function buildTexturedCigarettePack() {
     const packGroup = new THREE.Group();
-    // Desktop_LP yüzeyi x=-0.06, z=-0.665 noktasında y=0.951 -> 0.0 mm boşluk, sıfır havada kalma!
-    packGroup.position.set(-0.06, 0.951, -0.665);
-    packGroup.rotation.set(0.11, -0.32, 0);
+    packGroup.position.set(-0.06, 0.948, -0.685);
+    packGroup.rotation.set(0.09, -0.32, 0);
 
     const caseTex = texLoader.load('./models/cig/case.jpg');
     caseTex.colorSpace = THREE.SRGBColorSpace;
@@ -928,6 +958,11 @@ export function createImpala(onLoaded, onProgress) {
     fore: new THREE.Quaternion(),
     hand: new THREE.Quaternion(),
   };
+  const _tmpQuatR = {
+    arm: new THREE.Quaternion(),
+    fore: new THREE.Quaternion(),
+    hand: new THREE.Quaternion(),
+  };
 
   function aimBoneWorld(bone, childBone, desiredWorldDir) {
     bone.parent.updateMatrixWorld(true);
@@ -1074,33 +1109,26 @@ export function createImpala(onLoaded, onProgress) {
         rotateBoneWorld(driverGroup, bones.LeftLeg, new THREE.Vector3(1, 0, 0), -1.55);
         rotateBoneWorld(driverGroup, bones.RightLeg, new THREE.Vector3(1, 0, 0), -1.55);
 
-        // 2. Sol & Sağ parmak kemiklerini kaydet
+        // 2. Sol & Sağ parmak kemiklerini (TÜM 3 EKLEM: 1, 2, 3!) kaydet
         const leftFingerNames = [
-          'LeftHandIndex1', 'LeftHandIndex2', 'LeftHandMiddle1', 'LeftHandMiddle2',
-          'LeftHandRing1', 'LeftHandRing2', 'LeftHandPinky1', 'LeftHandPinky2',
-          'LeftHandThumb1', 'LeftHandThumb2',
+          'LeftHandIndex1', 'LeftHandIndex2', 'LeftHandIndex3',
+          'LeftHandMiddle1', 'LeftHandMiddle2', 'LeftHandMiddle3',
+          'LeftHandRing1', 'LeftHandRing2', 'LeftHandRing3',
+          'LeftHandPinky1', 'LeftHandPinky2', 'LeftHandPinky3',
+          'LeftHandThumb1', 'LeftHandThumb2', 'LeftHandThumb3',
         ];
         leftFingerBones = leftFingerNames.map((n) => bones[n]).filter(Boolean);
         leftFingerRestQuats = leftFingerBones.map((b) => b.quaternion.clone());
 
         const rightFingerNames = [
-          'RightHandIndex1', 'RightHandIndex2', 'RightHandMiddle1', 'RightHandMiddle2',
-          'RightHandRing1', 'RightHandRing2', 'RightHandPinky1', 'RightHandPinky2',
-          'RightHandThumb1', 'RightHandThumb2',
+          'RightHandIndex1', 'RightHandIndex2', 'RightHandIndex3',
+          'RightHandMiddle1', 'RightHandMiddle2', 'RightHandMiddle3',
+          'RightHandRing1', 'RightHandRing2', 'RightHandRing3',
+          'RightHandPinky1', 'RightHandPinky2', 'RightHandPinky3',
+          'RightHandThumb1', 'RightHandThumb2', 'RightHandThumb3',
         ];
         rightFingerBones = rightFingerNames.map((n) => bones[n]).filter(Boolean);
         rightFingerRestQuats = rightFingerBones.map((b) => b.quaternion.clone());
-
-        // Sağ el parmaklarını AVUÇ İÇİNE (rot -Z -> Node.js ile doğrulandı!) kıvır!
-        const qR = new THREE.Quaternion();
-        const eR = new THREE.Euler();
-        for (let i = 0; i < rightFingerBones.length; i++) {
-          const b = rightFingerBones[i];
-          const curl = b.name.includes('Thumb') ? 0.35 : 0.78;
-          eR.set(0, 0, -curl);
-          qR.setFromEuler(eR);
-          b.quaternion.copy(rightFingerRestQuats[i]).multiply(qR);
-        }
 
         // Sigara & White Horse Viski Şişesini doğrudan LeftHand kemiğine bağla
         if (bones.LeftHand) {
@@ -1115,8 +1143,7 @@ export function createImpala(onLoaded, onProgress) {
           skullGroup.position.copy(driverGroup.worldToLocal(headW));
         }
 
-        // --- 3. NODE.JS İLE DOĞRULANMIŞ EXACT IK SİGARA & VİSKİ POZLARI ---
-        // (bodyGroup lokalinde hesaplanır -> araç nerede olursa olsun yerel kemik quaternionları %100 doğru!)
+        // --- 3. NODE.JS İLE DOĞRULANMIŞ EXACT IK SİGARA, VİSKİ & KAPAK AÇMA POZLARI ---
         const savedCarPos = car.position.clone();
         const savedCarRot = car.rotation.clone();
         car.position.set(0, 0, 0);
@@ -1127,6 +1154,11 @@ export function createImpala(onLoaded, onProgress) {
           arm: bones.LeftArm.quaternion.clone(),
           fore: bones.LeftForeArm.quaternion.clone(),
           hand: bones.LeftHand.quaternion.clone(),
+        });
+        const snapRight = () => ({
+          arm: bones.RightArm.quaternion.clone(),
+          fore: bones.RightForeArm.quaternion.clone(),
+          hand: bones.RightHand.quaternion.clone(),
         });
 
         // A) SMOKE POSE: Filtre tam ağızda (0.08m), kor dışa-ileri (0.19m) -> ASLA ters içmez!
@@ -1161,12 +1193,12 @@ export function createImpala(onLoaded, onProgress) {
         );
         const drinkGrabPose = snapLeft();
 
-        // C) DRINK RAISE POSE: Şişe avuç içinde DİM DİK (Boyun YUKARI, Taban AŞAĞI!)
+        // C) DRINK RAISE POSE: Şişe avuç içinde DİM DİK ve FPS kadrajında ortada (kapak açma & içmeye hazır!)
         solveTwoBoneIK(
           bones.LeftArm,
           bones.LeftForeArm,
           bones.LeftHand,
-          new THREE.Vector3(-0.46, 0.88, -0.18),
+          new THREE.Vector3(-0.42, 0.87, -0.20),
           new THREE.Vector3(-0.82, 0.58, -0.02)
         );
         alignHandWorldBasis(
@@ -1177,23 +1209,74 @@ export function createImpala(onLoaded, onProgress) {
         );
         const drinkRaisePose = snapLeft();
 
-        // D) DRINK SIP POSE: Şişe boynu tam ağızda, tabanı yukarı eğilmiş gerçek yudumlama!
+        // Sağ elin kapak açma pozlarını tam bu şişe kapağı dünya koordinatına ([-0.341, 0.979, -0.245]) göre hesapla!
+        const capTarget = new THREE.Vector3(-0.341, 0.979, -0.245);
+        const rCapWri = capTarget.clone().add(new THREE.Vector3(0.095, 0.004, 0.040));
+        solveTwoBoneIK(
+          bones.RightArm,
+          bones.RightForeArm,
+          bones.RightHand,
+          rCapWri,
+          new THREE.Vector3(0.18, 0.58, -0.02)
+        );
+        alignHandWorldBasis(
+          bones.RightHand,
+          true,
+          capTarget.clone().sub(rCapWri),
+          new THREE.Vector3(0.32, 0.88, 0.30)
+        );
+        const rightCapGrabPose = snapRight();
+
+        // Kapak çevirme pozu: sağ bilek çevrilirken hafif yukarı çıkar
+        const rCapTwistWri = capTarget.clone().add(new THREE.Vector3(0.095, 0.020, 0.042));
+        solveTwoBoneIK(
+          bones.RightArm,
+          bones.RightForeArm,
+          bones.RightHand,
+          rCapTwistWri,
+          new THREE.Vector3(0.20, 0.62, -0.02)
+        );
+        alignHandWorldBasis(
+          bones.RightHand,
+          true,
+          capTarget.clone().add(new THREE.Vector3(0, 0.02, 0)).sub(rCapTwistWri),
+          new THREE.Vector3(-0.25, 0.65, 0.72)
+        );
+        const rightCapTwistPose = snapRight();
+
+        // Kapağı şişeden çekip ayırma pozu
+        const rCapLiftWri = capTarget.clone().add(new THREE.Vector3(0.155, 0.075, 0.050));
+        solveTwoBoneIK(
+          bones.RightArm,
+          bones.RightForeArm,
+          bones.RightHand,
+          rCapLiftWri,
+          new THREE.Vector3(0.22, 0.64, 0.0)
+        );
+        alignHandWorldBasis(
+          bones.RightHand,
+          true,
+          new THREE.Vector3(-0.85, -0.20, -0.45),
+          new THREE.Vector3(0.20, 0.90, 0.35)
+        );
+        const rightCapLiftPose = snapRight();
+
+        // D) DRINK SIP POSE: Açık şişe boynu tam ağızda, tabanı yukarı eğilmiş uzun yudumlama!
         solveTwoBoneIK(
           bones.LeftArm,
           bones.LeftForeArm,
           bones.LeftHand,
-          new THREE.Vector3(-0.44, 0.94, -0.10),
-          new THREE.Vector3(-0.80, 0.68, 0.02)
+          new THREE.Vector3(-0.44, 0.95, -0.09),
+          new THREE.Vector3(-0.80, 0.70, 0.02)
         );
         alignHandWorldBasis(
           bones.LeftHand,
           false,
-          new THREE.Vector3(0.85, 0.35, -0.38),
+          new THREE.Vector3(0.86, 0.38, -0.34),
           new THREE.Vector3(-0.42, 0.88, -0.20)
         );
         const drinkSipPose = snapLeft();
 
-        // Aracı eski konumuna geri al
         car.position.copy(savedCarPos);
         car.rotation.copy(savedCarRot);
         car.updateMatrixWorld(true);
@@ -1204,6 +1287,9 @@ export function createImpala(onLoaded, onProgress) {
           drinkGrab: drinkGrabPose,
           drinkRaise: drinkRaisePose,
           drinkSip: drinkSipPose,
+          rightCapGrab: rightCapGrabPose,
+          rightCapTwist: rightCapTwistPose,
+          rightCapLift: rightCapLiftPose,
         };
 
         markOneLoaded();
@@ -1368,34 +1454,53 @@ export function createImpala(onLoaded, onProgress) {
     ghostBones.LeftHand.quaternion.slerpQuaternions(poseA.hand, poseB.hand, alpha);
   }
 
-  function applyLeftFingerGrip(mode) {
-    // mode: 'wheelCig' | 'wheelBare' | 'smoke' | 'bottle'
-    // Node.js ile doğrulandı: -Z rotasyonu tüm sol el parmaklarını AVUÇ İÇİNE kıvırır!
-    for (let i = 0; i < leftFingerBones.length; i++) {
-      const b = leftFingerBones[i];
-      b.quaternion.copy(leftFingerRestQuats[i]);
+  function slerpRightPose(poseA, poseB, alpha) {
+    ghostBones.RightArm.quaternion.slerpQuaternions(poseA.arm, poseB.arm, alpha);
+    ghostBones.RightForeArm.quaternion.slerpQuaternions(poseA.fore, poseB.fore, alpha);
+    ghostBones.RightHand.quaternion.slerpQuaternions(poseA.hand, poseB.hand, alpha);
+  }
+
+  function applyFingerSetCurl(bonesArr, restArr, mode) {
+    // TÜM 3 eklemi (1, 2, 3) avuç içine (-Z) kıvırarak direksiyon simidini gerçek kapalı yumrukla sarar!
+    for (let i = 0; i < bonesArr.length; i++) {
+      const b = bonesArr[i];
+      b.quaternion.copy(restArr[i]);
       const name = b.name;
-      let curl = 0.72;
+      const isJ1 = name.endsWith('1');
+      const isJ2 = name.endsWith('2');
+      const isThumb = name.includes('Thumb');
+      const isCigFinger = name.includes('Index') || name.includes('Middle');
+
+      let curl = isJ1 ? 1.18 : isJ2 ? 1.38 : 1.15;
       if (mode === 'wheelCig') {
-        // İşaret ve orta parmak sigarayı aralarında düzce kıstırır; yüzük ve serçe simidi sarar!
-        if (name.includes('Index') || name.includes('Middle')) curl = 0.28;
-        else if (name.includes('Thumb')) curl = 0.36;
-        else curl = 0.80;
+        if (isThumb) curl = isJ1 ? 0.55 : isJ2 ? 0.65 : 0.50;
+        else if (isCigFinger) curl = isJ1 ? 0.72 : isJ2 ? 0.98 : 0.82;
       } else if (mode === 'wheelBare') {
-        curl = name.includes('Thumb') ? 0.36 : 0.78;
+        if (isThumb) curl = isJ1 ? 0.55 : isJ2 ? 0.65 : 0.50;
       } else if (mode === 'smoke') {
-        // Nefes çekerken işaret & orta düz, sigara V-arasında sıkı, yüzük & serçe kapalı!
-        if (name.includes('Index') || name.includes('Middle')) curl = 0.08;
-        else if (name.includes('Thumb')) curl = 0.26;
-        else curl = 0.95;
+        if (isThumb) curl = isJ1 ? 0.25 : 0.30;
+        else if (isCigFinger) curl = isJ1 ? 0.08 : 0.10;
+        else curl = isJ1 ? 1.05 : isJ2 ? 1.25 : 0.95;
       } else if (mode === 'bottle') {
-        // Tüm parmaklar şişenin gövdesini yatay sarar, başparmak üst boyna yaslanır!
-        curl = name.includes('Thumb') ? 0.42 : 0.76;
+        if (isThumb) curl = isJ1 ? 0.42 : isJ2 ? 0.48 : 0.35;
+        else curl = isJ1 ? 0.85 : isJ2 ? 1.05 : 0.85;
+      } else if (mode === 'capPinch') {
+        if (isThumb) curl = isJ1 ? 0.45 : isJ2 ? 0.55 : 0.40;
+        else if (isCigFinger) curl = isJ1 ? 0.58 : isJ2 ? 0.78 : 0.60;
+        else curl = isJ1 ? 0.95 : isJ2 ? 1.15 : 0.90;
       }
+
       tmpEuler.set(0, 0, -curl);
       tmpFingerQ.setFromEuler(tmpEuler);
       b.quaternion.multiply(tmpFingerQ);
     }
+  }
+
+  function resetBottleCap() {
+    if (!bottleCapMesh) return;
+    bottleCapMesh.visible = true;
+    bottleCapMesh.position.copy(bottleCapRestPos);
+    bottleCapMesh.rotation.copy(bottleCapRestRot);
   }
 
   let idleSmokeAccum = 0;
@@ -1405,19 +1510,20 @@ export function createImpala(onLoaded, onProgress) {
 
     bodyGroup.updateMatrixWorld(true);
 
-    _lPoleW.set(-0.92, 0.52, -0.06).applyMatrix4(bodyGroup.matrixWorld);
-    _rPoleW.set(0.20, 0.52, -0.06).applyMatrix4(bodyGroup.matrixWorld);
-    _lBackW.set(-0.72, 0.62, 0.30).transformDirection(bodyGroup.matrixWorld);
-    _rBackW.set(0.72, 0.62, 0.30).transformDirection(bodyGroup.matrixWorld);
+    _lPoleW.set(-0.92, 0.52, -0.05).applyMatrix4(bodyGroup.matrixWorld);
+    _rPoleW.set(0.20, 0.52, -0.05).applyMatrix4(bodyGroup.matrixWorld);
+    _lBackW.set(-0.82, 0.50, 0.28).transformDirection(bodyGroup.matrixWorld);
+    _rBackW.set(0.82, 0.50, 0.28).transformDirection(bodyGroup.matrixWorld);
 
-    // 1) SAĞ KOL: Anatomik doğru Orthonormal Basis ile 2:30 simidinde (başparmak YUKARI, parmaklar simide kıvrık!)
+    // 1) SAĞ KOL: Direksiyonu sıkıca kavrama IK çözümü (2:30 simit tüpü kapalı yumruğun tam içinde!)
     rightWristMarker.getWorldPosition(_rWriW);
     rightRimMarker.getWorldPosition(_rRimW);
     solveTwoBoneIK(ghostBones.RightArm, ghostBones.RightForeArm, ghostBones.RightHand, _rWriW, _rPoleW);
     _tgtDir.subVectors(_rRimW, _rWriW);
     alignHandWorldBasis(ghostBones.RightHand, true, _tgtDir, _rBackW);
+    applyFingerSetCurl(rightFingerBones, rightFingerRestQuats, 'wheelBare');
 
-    // 2) SOL KOL: Güncel direksiyon açısı için anlık 9:30 kavrama pozu (başparmak YUKARI!)
+    // 2) SOL KOL: Direksiyonu sıkıca kavrama IK çözümü (9:30)
     leftWristMarker.getWorldPosition(_lWriW);
     leftRimMarker.getWorldPosition(_lRimW);
     solveTwoBoneIK(ghostBones.LeftArm, ghostBones.LeftForeArm, ghostBones.LeftHand, _lWriW, _lPoleW);
@@ -1425,7 +1531,8 @@ export function createImpala(onLoaded, onProgress) {
     alignHandWorldBasis(ghostBones.LeftHand, false, _tgtDir, _lBackW);
 
     if (action === 'idle') {
-      applyLeftFingerGrip(currentCigPuffs > 0 ? 'wheelCig' : 'wheelBare');
+      applyFingerSetCurl(leftFingerBones, leftFingerRestQuats, currentCigPuffs > 0 ? 'wheelCig' : 'wheelBare');
+      resetBottleCap();
       cigEmberMat.color.setHex(0xff5a14);
       cigEmberGlowMat.opacity = 0.65;
       cigEmberGlow.scale.set(0.030, 0.030, 1);
@@ -1445,7 +1552,7 @@ export function createImpala(onLoaded, onProgress) {
       _tmpQuatL.hand.copy(ghostBones.LeftHand.quaternion);
 
       if (action === 'smoke') {
-        applyLeftFingerGrip('smoke');
+        applyFingerSetCurl(leftFingerBones, leftFingerRestQuats, 'smoke');
         if (tNorm < 0.30) {
           slerpLeftPose(_tmpQuatL, ghostPoses.smoke, smoothstep01(tNorm / 0.30));
         } else if (tNorm < 0.64) {
@@ -1459,18 +1566,109 @@ export function createImpala(onLoaded, onProgress) {
         const gs = inhaling ? 0.052 : 0.032;
         cigEmberGlow.scale.set(gs, gs, 1);
       } else if (action === 'drink') {
-        applyLeftFingerGrip('bottle');
-        if (tNorm < 0.16) {
-          slerpLeftPose(_tmpQuatL, ghostPoses.drinkGrab, smoothstep01(tNorm / 0.16));
-        } else if (tNorm < 0.38) {
-          slerpLeftPose(ghostPoses.drinkGrab, ghostPoses.drinkRaise, smoothstep01((tNorm - 0.16) / 0.22));
-        } else if (tNorm < 0.72) {
-          const sipArc = Math.sin(((tNorm - 0.38) / 0.34) * Math.PI);
-          slerpLeftPose(ghostPoses.drinkRaise, ghostPoses.drinkSip, sipArc);
-        } else if (tNorm < 0.88) {
-          slerpLeftPose(ghostPoses.drinkRaise, ghostPoses.drinkGrab, smoothstep01((tNorm - 0.72) / 0.16));
+        // 5.6 SANİYELİK 2-ELLİ KAPAK AÇMA + UZUN YUDUM + KAPAK KAPATMA KOREOGRAFİSİ!
+        applyFingerSetCurl(leftFingerBones, leftFingerRestQuats, 'bottle');
+
+        _tmpQuatR.arm.copy(ghostBones.RightArm.quaternion);
+        _tmpQuatR.fore.copy(ghostBones.RightForeArm.quaternion);
+        _tmpQuatR.hand.copy(ghostBones.RightHand.quaternion);
+
+        // --- SOL EL (Şişeyi al -> Dik tut -> Uzun yudumla -> Dik tut -> Geri koy -> Direksiyon) ---
+        if (tNorm < 0.13) {
+          slerpLeftPose(_tmpQuatL, ghostPoses.drinkGrab, smoothstep01(tNorm / 0.13));
+        } else if (tNorm < 0.25) {
+          slerpLeftPose(ghostPoses.drinkGrab, ghostPoses.drinkRaise, smoothstep01((tNorm - 0.13) / 0.12));
+        } else if (tNorm < 0.45) {
+          // Sağ el kapağı açarken şişeyi dimdik sabit tut!
+          slerpLeftPose(ghostPoses.drinkRaise, ghostPoses.drinkRaise, 1);
+        } else if (tNorm < 0.53) {
+          // Açık şişeyi ağza kaldırıp yatır!
+          slerpLeftPose(ghostPoses.drinkRaise, ghostPoses.drinkSip, smoothstep01((tNorm - 0.45) / 0.08));
+        } else if (tNorm < 0.66) {
+          // Uzun, doya doya yudumlama beklemesi (hafif nefes salınımıyla!)
+          const holdWave = 0.90 + Math.sin(((tNorm - 0.53) / 0.13) * Math.PI * 2) * 0.10;
+          slerpLeftPose(ghostPoses.drinkRaise, ghostPoses.drinkSip, holdWave);
+        } else if (tNorm < 0.74) {
+          // Şişeyi tekrar dik konuma indir
+          slerpLeftPose(ghostPoses.drinkSip, ghostPoses.drinkRaise, smoothstep01((tNorm - 0.66) / 0.08));
+        } else if (tNorm < 0.86) {
+          // Sağ el kapağı geri takarken şişeyi dimdik sabit tut!
+          slerpLeftPose(ghostPoses.drinkRaise, ghostPoses.drinkRaise, 1);
+        } else if (tNorm < 0.93) {
+          slerpLeftPose(ghostPoses.drinkRaise, ghostPoses.drinkGrab, smoothstep01((tNorm - 0.86) / 0.07));
         } else {
-          slerpLeftPose(ghostPoses.drinkGrab, _tmpQuatL, smoothstep01((tNorm - 0.88) / 0.12));
+          slerpLeftPose(ghostPoses.drinkGrab, _tmpQuatL, smoothstep01((tNorm - 0.93) / 0.07));
+        }
+
+        // --- SAĞ EL + GERÇEK 3D ŞİŞE KAPAĞI (Çevirerek aç -> Çek -> Direksiyona dön -> Kapağı geri tak!) ---
+        if (tNorm >= 0.24 && tNorm < 0.47) {
+          applyFingerSetCurl(rightFingerBones, rightFingerRestQuats, 'capPinch');
+          if (tNorm < 0.30) {
+            slerpRightPose(_tmpQuatR, ghostPoses.rightCapGrab, smoothstep01((tNorm - 0.24) / 0.06));
+            resetBottleCap();
+          } else if (tNorm < 0.39) {
+            // Kapağı çevirerek dişlerinden yukarı aç!
+            const u = smoothstep01((tNorm - 0.30) / 0.09);
+            const twistOsc = Math.sin(u * Math.PI * 2.0) * 0.5 + 0.5;
+            slerpRightPose(ghostPoses.rightCapGrab, ghostPoses.rightCapTwist, twistOsc);
+            if (bottleCapMesh) {
+              bottleCapMesh.visible = true;
+              bottleCapMesh.position.set(bottleCapRestPos.x, bottleCapRestPos.y + u * 0.26, bottleCapRestPos.z);
+              bottleCapMesh.rotation.set(bottleCapRestRot.x, bottleCapRestRot.y + u * Math.PI * 3.0, bottleCapRestRot.z);
+            }
+          } else if (tNorm < 0.43) {
+            // Kapak pat diye çıkar ve sağ elle yukarı-sağa çekilir!
+            const u = smoothstep01((tNorm - 0.39) / 0.04);
+            slerpRightPose(ghostPoses.rightCapTwist, ghostPoses.rightCapLift, u);
+            if (bottleCapMesh) {
+              bottleCapMesh.visible = u < 0.85;
+              bottleCapMesh.position.set(
+                bottleCapRestPos.x + u * 0.55,
+                bottleCapRestPos.y + 0.26 + u * 0.65,
+                bottleCapRestPos.z
+              );
+              bottleCapMesh.rotation.set(bottleCapRestRot.x + u * 0.4, bottleCapRestRot.y + Math.PI * 3.0, bottleCapRestRot.z);
+            }
+          } else {
+            // Sağ el direksiyona geri döner; şişe AÇIK kalır!
+            const u = smoothstep01((tNorm - 0.43) / 0.04);
+            slerpRightPose(ghostPoses.rightCapLift, _tmpQuatR, u);
+            if (bottleCapMesh) bottleCapMesh.visible = false;
+          }
+        } else if (tNorm >= 0.47 && tNorm < 0.74) {
+          // Yudumlarken şişe kapağı AÇIK, sağ el direksiyonda!
+          if (bottleCapMesh) bottleCapMesh.visible = false;
+        } else if (tNorm >= 0.74 && tNorm < 0.87) {
+          // Yudum bitince sağ el kapağı geri getirip çevirerek kapatır!
+          applyFingerSetCurl(rightFingerBones, rightFingerRestQuats, 'capPinch');
+          if (tNorm < 0.78) {
+            const u = smoothstep01((tNorm - 0.74) / 0.04);
+            slerpRightPose(_tmpQuatR, ghostPoses.rightCapTwist, u);
+            if (bottleCapMesh) {
+              bottleCapMesh.visible = u > 0.25;
+              const inv = 1 - u;
+              bottleCapMesh.position.set(
+                bottleCapRestPos.x + inv * 0.45,
+                bottleCapRestPos.y + 0.24 + inv * 0.50,
+                bottleCapRestPos.z
+              );
+              bottleCapMesh.rotation.set(bottleCapRestRot.x, bottleCapRestRot.y + Math.PI * 2.0, bottleCapRestRot.z);
+            }
+          } else if (tNorm < 0.83) {
+            const u = smoothstep01((tNorm - 0.78) / 0.05);
+            slerpRightPose(ghostPoses.rightCapTwist, ghostPoses.rightCapGrab, u);
+            if (bottleCapMesh) {
+              bottleCapMesh.visible = true;
+              bottleCapMesh.position.set(bottleCapRestPos.x, bottleCapRestPos.y + (1 - u) * 0.24, bottleCapRestPos.z);
+              bottleCapMesh.rotation.set(bottleCapRestRot.x, bottleCapRestRot.y + (1 - u) * Math.PI * 2.0, bottleCapRestRot.z);
+            }
+          } else {
+            const u = smoothstep01((tNorm - 0.83) / 0.04);
+            slerpRightPose(ghostPoses.rightCapGrab, _tmpQuatR, u);
+            resetBottleCap();
+          }
+        } else {
+          resetBottleCap();
         }
       }
     }

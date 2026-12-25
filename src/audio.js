@@ -504,6 +504,68 @@ export function createAudioEngine() {
     }
   }
 
+  function playCapOpen() {
+    if (!ctx || !noiseBuffer) return;
+    ensureRunning();
+    const now = ctx.currentTime;
+
+    // 1) Metalik kapak çevirme sürtünmesi (kısa çıtırtı)
+    const twistSrc = ctx.createBufferSource();
+    twistSrc.buffer = noiseBuffer;
+    const twistFilt = ctx.createBiquadFilter();
+    twistFilt.type = 'bandpass';
+    twistFilt.frequency.setValueAtTime(2400, now);
+    twistFilt.frequency.exponentialRampToValueAtTime(1400, now + 0.14);
+    twistFilt.Q.value = 4.5;
+    const twistGain = ctx.createGain();
+    twistGain.gain.setValueAtTime(0.001, now);
+    twistGain.gain.linearRampToValueAtTime(0.11, now + 0.03);
+    twistGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    twistSrc.connect(twistFilt);
+    twistFilt.connect(twistGain);
+    twistGain.connect(ctx.destination);
+    twistSrc.start(now);
+    twistSrc.stop(now + 0.16);
+
+    // 2) Cam şişe mantar/kapak "POP!" sesi
+    const popStart = now + 0.12;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(240, popStart);
+    osc.frequency.exponentialRampToValueAtTime(620, popStart + 0.045);
+    osc.frequency.exponentialRampToValueAtTime(180, popStart + 0.095);
+    g.gain.setValueAtTime(0.001, popStart);
+    g.gain.linearRampToValueAtTime(0.28, popStart + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, popStart + 0.11);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(popStart);
+    osc.stop(popStart + 0.12);
+  }
+
+  function playCapClose() {
+    if (!ctx || !noiseBuffer) return;
+    ensureRunning();
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime(1800, now);
+    filt.frequency.exponentialRampToValueAtTime(3200, now + 0.10);
+    filt.Q.value = 5.0;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.12, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.12);
+  }
+
   function playHorn() {
     if (!ctx) return;
     ensureRunning();
@@ -608,6 +670,8 @@ export function createAudioEngine() {
     triggerParanormalSound,
     playSmokePuff,
     playDrinkGulp,
+    playCapOpen,
+    playCapClose,
     playHorn,
     getCurrentChannel: () => currentChannel,
     isInterfered: () => interferenceLevel > 0.25,

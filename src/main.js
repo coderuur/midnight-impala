@@ -192,7 +192,10 @@ let cigPuffsLeft = MAX_CIG_PUFFS;
 let handAction = 'idle';
 let handActionTime = 0;
 let smokeExhaled = false;
-let drinkGulped = false;
+let drinkCapOpened = false;
+let drinkGulp1 = false;
+let drinkGulp2 = false;
+let drinkCapClosed = false;
 let drunkLevel = 0;
 let paranormalActive = false;
 let statusBannerTimer = null;
@@ -272,7 +275,10 @@ function triggerDrink() {
   if (gameState !== 'playing' || handAction !== 'idle') return;
   handAction = 'drink';
   handActionTime = 0;
-  drinkGulped = false;
+  drinkCapOpened = false;
+  drinkGulp1 = false;
+  drinkGulp2 = false;
+  drinkCapClosed = false;
   impala.cigGroup.visible = false;
   impala.bottleGroup.visible = true;
   impala.setSeatBottleVisible(false);
@@ -554,18 +560,32 @@ function updateHandActions(dt, steerAngle) {
     }
   } else if (handAction === 'drink') {
     handActionTime += dt;
-    const total = 2.75;
+    // 5.6 saniyelik uzun, detaylı içme + kapak açma/kapatma animasyonu!
+    const total = 5.6;
     tNorm = Math.min(1, handActionTime / total);
 
-    const holdingBottle = tNorm >= 0.14 && tNorm <= 0.86;
+    const holdingBottle = tNorm >= 0.11 && tNorm <= 0.94;
     impala.bottleGroup.visible = holdingBottle;
     impala.setSeatBottleVisible(!holdingBottle);
     impala.cigGroup.visible = !holdingBottle && cigPuffsLeft > 0;
 
-    if (!drinkGulped && tNorm >= 0.45) {
-      drinkGulped = true;
+    if (!drinkCapOpened && tNorm >= 0.36) {
+      drinkCapOpened = true;
+      audio.playCapOpen();
+    }
+    if (!drinkGulp1 && tNorm >= 0.52) {
+      drinkGulp1 = true;
       audio.playDrinkGulp();
-      drunkLevel = Math.min(1, drunkLevel + 0.42);
+      drunkLevel = Math.min(1, drunkLevel + 0.24);
+    }
+    if (!drinkGulp2 && tNorm >= 0.62) {
+      drinkGulp2 = true;
+      audio.playDrinkGulp();
+      drunkLevel = Math.min(1, drunkLevel + 0.22);
+    }
+    if (!drinkCapClosed && tNorm >= 0.80) {
+      drinkCapClosed = true;
+      audio.playCapClose();
     }
     if (tNorm >= 1) {
       handAction = 'idle';
